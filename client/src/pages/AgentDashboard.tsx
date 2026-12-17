@@ -2,6 +2,7 @@ import { Clock3, Inbox } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { adminApi } from '../api/admin'
 import { catalogApi } from '../api/catalog'
 import { ticketsApi } from '../api/tickets'
 import type {
@@ -75,12 +76,17 @@ export function AgentDashboard() {
   const [pendingTicketId, setPendingTicketId] = useState<number | null>(null)
   const filters = readFilters(searchParams)
 
+  const isAdmin = user?.role === 'ADMIN'
   const catalog = useAsyncData(
     () =>
       Promise.all([catalogApi.statuses(), catalogApi.categories()]).then(
         ([statuses, categories]) => ({ statuses, categories }),
       ),
     'agent-catalog',
+  )
+  const adminUsers = useAsyncData(
+    () => (isAdmin ? adminApi.users() : Promise.resolve([])),
+    `agent-assignees-${isAdmin ? 'admin' : 'agent'}`,
   )
   const tickets = useAsyncData(() => ticketsApi.list(), 'agent-tickets')
 
@@ -91,6 +97,7 @@ export function AgentDashboard() {
 
   const statuses = catalog.data?.statuses ?? []
   const categories = catalog.data?.categories ?? []
+  const users = adminUsers.data ?? []
   const hasFilters = Boolean(
     filters.statusId !== undefined ||
       filters.priority ||
@@ -152,9 +159,23 @@ export function AgentDashboard() {
     )
   }
 
-  const assigneeOptions = user
-    ? [{ value: user.id, label: 'Assigned to me' }]
-    : []
+  const assigneeOptions =
+    user?.role === 'ADMIN'
+      ? users
+          .filter(
+            (candidate) =>
+              candidate.role === 'AGENT' || candidate.role === 'ADMIN',
+          )
+          .map((candidate) => ({
+            value: candidate.id,
+            label:
+              candidate.id === user.id
+                ? `${candidate.name} (you)`
+                : candidate.name,
+          }))
+      : user
+        ? [{ value: user.id, label: 'Assigned to me' }]
+        : []
 
   return (
     <AppShell>
@@ -269,6 +290,8 @@ export function AgentDashboard() {
                 statuses={statuses}
                 onMove={handleMove}
                 onPriorityChange={handlePriority}
+                onAssign={handleAssign}
+                currentUserId={user?.id}
                 pendingTicketId={pendingTicketId}
               />
             </TabsContent>

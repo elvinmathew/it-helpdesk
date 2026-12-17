@@ -4,7 +4,11 @@ import {
   Droppable,
   type DropResult,
 } from '@hello-pangea/dnd'
-import { ChartNoAxesColumnIncreasing, LoaderCircle } from 'lucide-react'
+import {
+  ChartNoAxesColumnIncreasing,
+  LoaderCircle,
+  UserCheck,
+} from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { Priority, Status, Ticket } from '../../api/types'
 import {
@@ -29,6 +33,8 @@ interface KanbanBoardProps {
   statuses: Status[]
   onMove: (ticketId: number, statusId: number) => void
   onPriorityChange?: (ticket: Ticket, priority: Priority) => void
+  onAssign?: (ticket: Ticket, assigneeId: number) => void
+  currentUserId?: number
   pendingTicketId?: number | null
 }
 
@@ -102,6 +108,8 @@ export function KanbanBoard({
   statuses,
   onMove,
   onPriorityChange,
+  onAssign,
+  currentUserId,
   pendingTicketId,
 }: KanbanBoardProps) {
   const navigate = useNavigate()
@@ -231,6 +239,28 @@ export function KanbanBoard({
                                   </span>
                                 )}
                               </div>
+
+                              {onAssign &&
+                              currentUserId !== undefined &&
+                              ticket.assignedToId !== currentUserId ? (
+                                <button
+                                  type="button"
+                                  onMouseDown={(event) =>
+                                    event.stopPropagation()
+                                  }
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    onAssign(ticket, currentUserId)
+                                  }}
+                                  className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
+                                >
+                                  <UserCheck
+                                    className="size-3"
+                                    aria-hidden="true"
+                                  />
+                                  Assign to me
+                                </button>
+                              ) : null}
                             </article>
                           )}
                         </Draggable>
