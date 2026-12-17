@@ -1,13 +1,11 @@
 package com.helpdesk.it_helpdesk_backend.ticket;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.helpdesk.it_helpdesk_backend.comment.Comment;
 import com.helpdesk.it_helpdesk_backend.statushistory.StatusHistory;
 
 import java.time.Instant;
 import java.util.List;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public record TicketResponse(
         Long id,
         String title,
