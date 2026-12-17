@@ -52,10 +52,7 @@ export interface Category {
   active: boolean
 }
 
-/**
- * Mirrors the backend TicketResponse (summary view). The detailed view adds
- * `comments` and `history`.
- */
+
 export interface Ticket {
   id: number
   title: string

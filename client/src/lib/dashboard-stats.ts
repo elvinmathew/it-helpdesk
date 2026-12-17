@@ -72,7 +72,7 @@ export function buildEmployeeDashboard(tickets: Ticket[]): EmployeeDashboard {
 export function buildAgentDashboard(tickets: Ticket[]): AgentDashboard {
   return {
     unassignedCount: tickets.filter(
-      (ticket) => ticket.assignedToId === null && isOpenTicket(ticket),
+      (ticket) => ticket.assignedToId === null || ticket.assignedToId === undefined
     ).length,
     overdueCount: tickets.filter(isOverdue).length,
   }
