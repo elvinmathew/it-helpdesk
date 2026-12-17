@@ -1,3 +1,4 @@
+import { request, USE_MOCK } from './client'
 import {
   mockCreateCategory,
   mockCreateStatus,
@@ -18,36 +19,92 @@ import type {
 } from './types'
 
 /**
- * The Spring Boot backend does not expose /admin/* yet, so admin resources are
- * always served from the in-browser mock.
+ * Admin contract (Spring Boot):
+ *
+ *   GET   /admin/users                     -> User[]
+ *   PATCH /admin/users/{id}/role           -> User          ({ role })
+ *   PATCH /admin/users/{id}/active         -> User          ({ active })
+ *   POST  /admin/statuses                  -> Status (201)  ({ name })
+ *   PATCH /admin/statuses/{id}             -> Status        ({ active?, name? })
+ *   POST  /admin/categories                -> Category (201)({ name })
+ *   PATCH /admin/categories/{id}           -> Category      ({ active?, name? })
+ *
+ * Automation settings still fall back to the mock; the backend exposes rules
+ * under /rules with a different shape.
  */
 export const adminApi = {
   users(): Promise<User[]> {
-    return mockListUsers()
+    if (USE_MOCK) {
+      return mockListUsers()
+    }
+
+    return request<User[]>('/admin/users')
   },
 
   setUserRole(userId: number, role: Role): Promise<User> {
-    return mockSetUserRole(userId, role)
+    if (USE_MOCK) {
+      return mockSetUserRole(userId, role)
+    }
+
+    return request<User>(`/admin/users/${userId}/role`, {
+      method: 'PATCH',
+      body: { role },
+    })
   },
 
   setUserActive(userId: number, active: boolean): Promise<User> {
-    return mockSetUserActive(userId, active)
+    if (USE_MOCK) {
+      return mockSetUserActive(userId, active)
+    }
+
+    return request<User>(`/admin/users/${userId}/active`, {
+      method: 'PATCH',
+      body: { active },
+    })
   },
 
   createStatus(name: string): Promise<Status> {
-    return mockCreateStatus(name)
+    if (USE_MOCK) {
+      return mockCreateStatus(name)
+    }
+
+    return request<Status>('/admin/statuses', {
+      method: 'POST',
+      body: { name },
+    })
   },
 
   setStatusActive(statusId: number, active: boolean): Promise<Status> {
-    return mockSetStatusActive(statusId, active)
+    if (USE_MOCK) {
+      return mockSetStatusActive(statusId, active)
+    }
+
+    return request<Status>(`/admin/statuses/${statusId}`, {
+      method: 'PATCH',
+      body: { active },
+    })
   },
 
   createCategory(name: string): Promise<Category> {
-    return mockCreateCategory(name)
+    if (USE_MOCK) {
+      return mockCreateCategory(name)
+    }
+
+    return request<Category>('/admin/categories', {
+      method: 'POST',
+      body: { name },
+    })
   },
 
   setCategoryActive(categoryId: number, active: boolean): Promise<Category> {
-    return mockSetCategoryActive(categoryId, active)
+    if (USE_MOCK) {
+      return mockSetCategoryActive(categoryId, active)
+    }
+
+    return request<Category>(`/admin/categories/${categoryId}`, {
+      method: 'PATCH',
+      body: { active },
+    })
   },
 
   settings(): Promise<HelpdeskSettings> {

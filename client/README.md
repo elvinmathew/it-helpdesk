@@ -4,10 +4,10 @@ React + TypeScript + Vite front end for the IT Helpdesk project. It covers the
 authentication flow, role dashboards, ticket raising, the agent queue (kanban
 and table), and the admin overview.
 
-Authentication and tickets talk to the Spring Boot API. Catalog, dashboards,
-and admin still use an in-browser mock because the backend does not expose
-those endpoints yet. Set `VITE_USE_MOCK=true` to run the whole app from the
-mock without a backend.
+Authentication, tickets, the catalog, and admin users/statuses/categories talk to
+the Spring Boot API. Dashboards and the admin automation threshold still use an
+in-browser mock because the backend does not expose matching endpoints yet. Set
+`VITE_USE_MOCK=true` to run the whole app from the mock without a backend.
 
 ## Run
 
@@ -19,10 +19,11 @@ npm run dev
 Open http://localhost:5173.
 
 - **With the backend (default, `VITE_USE_MOCK=false`):** start the Spring Boot
-  API at `http://localhost:8080`, then run the dev server. Login, signup, and
-  tickets are served by Spring Boot through the Vite `/api` proxy.
+  API at `http://localhost:8080`, then run the dev server. Auth, tickets, the
+  catalog, and admin users/statuses/categories are served by Spring Boot through
+  the Vite `/api` proxy.
 - **Without the backend (`VITE_USE_MOCK=true`):** put `VITE_USE_MOCK=true` in
-  `.env.local` and the mock serves auth and tickets too.
+  `.env.local` and the mock serves everything.
 
 ## Accounts
 
@@ -53,8 +54,8 @@ backend returns a JWT from `/auth/register`).
 - Admin insights: open/resolved/overdue/unassigned counts, status and agent
   charts, plus category and priority breakdowns.
 - Admin settings: manage user roles and active state, add or retire statuses and
-  categories, and edit the overdue threshold. All changes persist through the
-  mock API.
+  categories (persisted through the real `/admin/*` API), and edit the overdue
+  threshold (still stored in the mock).
 - Every status change is written to the ticket history and shown on the detail
   page.
 
@@ -64,20 +65,21 @@ backend returns a JWT from `/auth/register`).
 | ----------------------------------- | ----------------------------------------------------- |
 | `/auth/login`, `/auth/register`     | Spring Boot when `VITE_USE_MOCK=false`, else mock     |
 | `/tickets` (list/detail/create/status/assign/comments) | Spring Boot when `VITE_USE_MOCK=false`, else mock |
-| `/statuses`, `/categories`          | Always mock                                           |
+| `/statuses`, `/categories`          | Spring Boot when `VITE_USE_MOCK=false`, else mock     |
+| `/admin/users/*`, `/admin/statuses/*`, `/admin/categories/*` | Spring Boot when `VITE_USE_MOCK=false`, else mock |
 | `/dashboard/employee`, `/dashboard/agent`, `/dashboard/admin` | Always mock             |
-| `/admin/*`                          | Always mock                                           |
+| Admin automation threshold (`/admin/settings`) | Always mock                               |
 
 The mock catalog uses the same IDs and order as `DataSeeder` (statuses `1–4`:
 Open, In progress, Resolved, Closed; categories `1–10`: Hardware, Software,
 Network, VPN / Remote Access, Email and Collaboration, Account and Access,
-Printer and Scanner, Security, New Request, Other) so tickets returned by a
-freshly seeded backend line up with the mock status/category names. If your
-database assigned different IDs, names will not match until the backend exposes
-catalog endpoints.
+Printer and Scanner, Security, New Request, Other) so mock-mode tests stay in
+line with a freshly seeded backend.
 
-Consequences in mixed mode: dashboard and admin totals come from mock data, not
-from real backend tickets.
+Consequences in mixed mode: dashboard totals and the overdue threshold still
+come from mock data, not from real backend tickets/rules. Admin user, status,
+category, and catalog changes are persisted in the backend and visible to every
+user.
 
 ## Backend contract
 
@@ -116,6 +118,25 @@ clear-priority, or unassigned-filter actions. The backend does not return an
 (Open, unassigned, older than 24 hours) and dashboard overdue counts remain
 mock-derived.
 
+### Catalog
+
+| Method | Endpoint     | Response |
+| ------ | ------------ | -------- |
+| GET    | `/statuses`  | `Status[]` — `{ id, name, active }` |
+| GET    | `/categories`| `Category[]` — `{ id, name, active }` |
+
+### Admin (ADMIN only)
+
+| Method | Endpoint                       | Body                    | Response |
+| ------ | ------------------------------ | ----------------------- | -------- |
+| GET    | `/admin/users`                 | –                       | `User[]` |
+| PATCH  | `/admin/users/{id}/role`       | `{ role }`              | `User` |
+| PATCH  | `/admin/users/{id}/active`     | `{ active }`            | `User` |
+| POST   | `/admin/statuses`              | `{ name }`              | `Status` (201) |
+| PATCH  | `/admin/statuses/{id}`         | `{ name?, active? }`    | `Status` |
+| POST   | `/admin/categories`            | `{ name }`              | `Category` (201) |
+| PATCH  | `/admin/categories/{id}`       | `{ name?, active? }`    | `Category` |
+
 Errors are read from `message` and `fieldErrors`.
 
 ## Mock data
@@ -146,8 +167,9 @@ the browser. Do not copy that pattern into the backend.
 
 See `.env.development` and `.env.example`.
 
-- `VITE_USE_MOCK` — `false` (default) uses the Spring Boot API for auth and
-  tickets; `true` uses the mock for everything.
+- `VITE_USE_MOCK` — `false` (default) uses the Spring Boot API for auth,
+  tickets, catalog, and admin users/statuses/categories; `true` uses the mock
+  for everything. Dashboards and automation settings always use the mock.
 - `VITE_API_URL` — defaults to `/api` to use the dev proxy. The proxy forwards
   `/api/*` and strips the `/api` prefix, so `/api/auth/login` reaches
   `/auth/login` on the backend. Set an absolute URL to bypass the proxy.
