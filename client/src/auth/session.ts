@@ -3,7 +3,7 @@ import type { AuthResponse, Role, User } from '../api/types'
 const TOKEN_KEY = 'it-helpdesk.token'
 const USER_KEY = 'it-helpdesk.user'
 
-const ROLES: Role[] = ['employee', 'agent', 'admin']
+const ROLES: Role[] = ['EMPLOYEE', 'AGENT', 'ADMIN']
 
 function isRole(value: unknown): value is Role {
   return typeof value === 'string' && ROLES.includes(value as Role)
@@ -26,7 +26,7 @@ export function readSession(): AuthResponse | null {
     const user = JSON.parse(rawUser) as Partial<User>
 
     if (
-      typeof user.id !== 'string' ||
+      typeof user.id !== 'number' ||
       typeof user.name !== 'string' ||
       typeof user.email !== 'string' ||
       !isRole(user.role)

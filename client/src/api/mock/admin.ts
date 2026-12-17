@@ -30,7 +30,7 @@ function wait(): Promise<void> {
 }
 
 function updateUser(
-  userId: string,
+  userId: number,
   update: (user: StoredUser) => StoredUser,
 ): User {
   const users = readUsers()
@@ -45,32 +45,36 @@ function updateUser(
   return toPublicUser(updated)
 }
 
-function otherActiveAdmins(userId: string): number {
+function otherActiveAdmins(userId: number): number {
   return readUsers().filter(
-    (user) => user.id !== userId && user.role === 'admin' && user.active,
+    (user) => user.id !== userId && user.role === 'ADMIN' && user.active,
   ).length
 }
 
 export async function mockListUsers(): Promise<User[]> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
   return readUsers().map(toPublicUser)
 }
 
 export async function mockSetUserRole(
-  userId: string,
+  userId: number,
   role: Role,
 ): Promise<User> {
   await wait()
   const actor = currentUser()
-  requireRole(actor, ['admin'])
+  requireRole(actor, ['ADMIN'])
 
   if (actor.id === userId) {
     throw new ApiError('You cannot change your own role.', 400)
   }
 
   return updateUser(userId, (user) => {
-    if (user.role === 'admin' && role !== 'admin' && otherActiveAdmins(userId) === 0) {
+    if (
+      user.role === 'ADMIN' &&
+      role !== 'ADMIN' &&
+      otherActiveAdmins(userId) === 0
+    ) {
       throw new ApiError('Keep at least one active admin.', 400)
     }
 
@@ -79,19 +83,23 @@ export async function mockSetUserRole(
 }
 
 export async function mockSetUserActive(
-  userId: string,
+  userId: number,
   active: boolean,
 ): Promise<User> {
   await wait()
   const actor = currentUser()
-  requireRole(actor, ['admin'])
+  requireRole(actor, ['ADMIN'])
 
   if (actor.id === userId) {
     throw new ApiError('You cannot deactivate your own account.', 400)
   }
 
   return updateUser(userId, (user) => {
-    if (user.role === 'admin' && !active && otherActiveAdmins(userId) === 0) {
+    if (
+      user.role === 'ADMIN' &&
+      !active &&
+      otherActiveAdmins(userId) === 0
+    ) {
       throw new ApiError('Keep at least one active admin.', 400)
     }
 
@@ -101,37 +109,37 @@ export async function mockSetUserActive(
 
 export async function mockCreateStatus(name: string): Promise<Status> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
   return createStatusRecord(name)
 }
 
 export async function mockSetStatusActive(
-  statusId: string,
+  statusId: number,
   active: boolean,
 ): Promise<Status> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
   return setStatusActiveRecord(statusId, active)
 }
 
 export async function mockCreateCategory(name: string): Promise<Category> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
   return createCategoryRecord(name)
 }
 
 export async function mockSetCategoryActive(
-  categoryId: string,
+  categoryId: number,
   active: boolean,
 ): Promise<Category> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
   return setCategoryActiveRecord(categoryId, active)
 }
 
 export async function mockGetSettings(): Promise<HelpdeskSettings> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
   return readSettings()
 }
 
@@ -139,9 +147,13 @@ export async function mockSaveSettings(
   input: HelpdeskSettings,
 ): Promise<HelpdeskSettings> {
   await wait()
-  requireRole(currentUser(), ['admin'])
+  requireRole(currentUser(), ['ADMIN'])
 
-  if (!Number.isFinite(input.overdueHours) || input.overdueHours < 1 || input.overdueHours > 168) {
+  if (
+    !Number.isFinite(input.overdueHours) ||
+    input.overdueHours < 1 ||
+    input.overdueHours > 168
+  ) {
     throw new ApiError('Use a number of hours between 1 and 168.', 400, {
       overdueHours: 'Use a number of hours between 1 and 168.',
     })

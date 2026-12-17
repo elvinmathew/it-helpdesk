@@ -40,9 +40,9 @@ import { errorMessage } from '../lib/errors'
 import { useAsyncData } from '../lib/use-async-data'
 
 const ROLE_LABELS: Record<Role, string> = {
-  employee: 'Employee',
-  agent: 'Agent',
-  admin: 'Admin',
+  EMPLOYEE: 'Employee',
+  AGENT: 'Agent',
+  ADMIN: 'Admin',
 }
 
 type Tab = 'users' | 'statuses' | 'categories' | 'automation'
@@ -280,7 +280,7 @@ function UsersCard({
   onActiveChange,
 }: {
   users: User[]
-  currentUserId?: string
+  currentUserId?: number
   busy: string | null
   onRoleChange: (user: User, role: Role) => void
   onActiveChange: (user: User, active: boolean) => void

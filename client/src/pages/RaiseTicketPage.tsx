@@ -58,8 +58,12 @@ export function RaiseTicketPage() {
     setFormError(null)
 
     try {
-      const ticket = await ticketsApi.create(values)
-      toast.success(`Ticket ${ticket.id} raised`)
+      const ticket = await ticketsApi.create({
+        title: values.title,
+        description: values.description,
+        categoryId: Number(values.categoryId),
+      })
+      toast.success(`Ticket #${ticket.id} raised`)
       navigate(`/tickets/${ticket.id}`, {
         state: { notice: 'Your ticket was raised and is now open.' },
       })
@@ -176,7 +180,10 @@ export function RaiseTicketPage() {
                         </SelectTrigger>
                         <SelectContent>
                           {(categories.data ?? []).map((category) => (
-                            <SelectItem key={category.id} value={category.id}>
+                            <SelectItem
+                              key={category.id}
+                              value={String(category.id)}
+                            >
                               {category.name}
                             </SelectItem>
                           ))}

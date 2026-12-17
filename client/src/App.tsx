@@ -38,22 +38,22 @@ export default function App() {
               <Route path="/signup" element={<SignupPage />} />
             </Route>
 
-            <Route element={<RequireAuth roles={['employee']} />}>
+            <Route element={<RequireAuth roles={['EMPLOYEE']} />}>
               <Route path="/employee" element={<EmployeeDashboard />} />
               <Route path="/tickets/new" element={<RaiseTicketPage />} />
             </Route>
 
             <Route
-              element={<RequireAuth roles={['employee', 'agent', 'admin']} />}
+              element={<RequireAuth roles={['EMPLOYEE', 'AGENT', 'ADMIN']} />}
             >
               <Route path="/tickets/:ticketId" element={<TicketDetailPage />} />
             </Route>
 
-            <Route element={<RequireAuth roles={['agent', 'admin']} />}>
+            <Route element={<RequireAuth roles={['AGENT', 'ADMIN']} />}>
               <Route path="/agent" element={<AgentDashboard />} />
             </Route>
 
-            <Route element={<RequireAuth roles={['admin']} />}>
+            <Route element={<RequireAuth roles={['ADMIN']} />}>
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/insights" element={<AdminInsightsPage />} />
               <Route path="/admin/settings" element={<AdminSettingsPage />} />

@@ -1,19 +1,12 @@
 import { request, USE_MOCK } from './client'
 import { mockLogin, mockRegister } from './mock/auth'
-import type {
-  AuthResponse,
-  LoginInput,
-  RegisterInput,
-  User,
-} from './types'
+import type { AuthResponse, LoginInput, RegisterInput } from './types'
 
 /**
- *
+ * Auth contract (Spring Boot):
  *
  *   POST /auth/login    -> { token, user }
- *   POST /auth/register -> { user }
- *
- * 
+ *   POST /auth/register -> { token, user }  (201, also signs the user in)
  */
 export const authApi = {
   login(input: LoginInput): Promise<AuthResponse> {
@@ -27,16 +20,14 @@ export const authApi = {
     })
   },
 
-  async register(input: RegisterInput): Promise<User> {
+  register(input: RegisterInput): Promise<AuthResponse> {
     if (USE_MOCK) {
       return mockRegister(input)
     }
 
-    const { user } = await request<{ user: User }>('/auth/register', {
+    return request<AuthResponse>('/auth/register', {
       method: 'POST',
       body: input,
     })
-
-    return user
   },
 }

@@ -1,4 +1,4 @@
-import { ChevronRight, MoreHorizontal, UserCheck, UserX } from 'lucide-react'
+import { ChevronRight, MoreHorizontal, UserCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,9 +22,10 @@ import {
 } from '@/components/ui/table'
 import type { Priority, Status, Ticket } from '../../api/types'
 import {
+  initials,
+  isOverdue,
   PRIORITIES,
   PRIORITY_LABELS,
-  initials,
   relativeTime,
 } from '../../lib/ticket-meta'
 import { OverdueBadge, PriorityBadge, StatusBadge } from './TicketBadges'
@@ -33,10 +34,10 @@ interface TicketTableProps {
   tickets: Ticket[]
   perspective: 'employee' | 'agent'
   statuses?: Status[]
-  currentUserId?: string
-  onStatusChange?: (ticket: Ticket, statusId: string) => void
-  onPriorityChange?: (ticket: Ticket, priority: Priority | null) => void
-  onAssign?: (ticket: Ticket, assigneeId: string | null) => void
+  currentUserId?: number
+  onStatusChange?: (ticket: Ticket, statusId: number) => void
+  onPriorityChange?: (ticket: Ticket, priority: Priority) => void
+  onAssign?: (ticket: Ticket, assigneeId: number) => void
 }
 
 export function TicketTable({
@@ -74,7 +75,9 @@ export function TicketTable({
 
         <TableBody>
           {tickets.map((ticket) => {
-            const isMine = currentUserId === ticket.assignedTo
+            const isMine =
+              currentUserId !== undefined &&
+              currentUserId === ticket.assignedToId
 
             return (
               <TableRow
@@ -91,10 +94,10 @@ export function TicketTable({
                     >
                       {ticket.title}
                     </Link>
-                    {ticket.overdue ? <OverdueBadge /> : null}
+                    {isOverdue(ticket) ? <OverdueBadge /> : null}
                   </div>
                   <p className="mt-0.5 font-mono text-xs text-slate-500">
-                    {ticket.id}
+                    #{ticket.id}
                   </p>
                 </TableCell>
 
@@ -112,7 +115,7 @@ export function TicketTable({
 
                 {canManage ? (
                   <TableCell className="hidden lg:table-cell">
-                    {ticket.assignedTo ? (
+                    {ticket.assignedToId !== null ? (
                       <span className="flex items-center gap-2">
                         <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600">
                           {initials(ticket.assignedToName ?? '')}
@@ -160,21 +163,16 @@ export function TicketTable({
 
                         <DropdownMenuSeparator />
 
-                        <DropdownMenuItem
-                          onSelect={() =>
-                            onAssign?.(
-                              ticket,
-                              isMine ? null : (currentUserId ?? null),
-                            )
-                          }
-                        >
-                          {isMine ? (
-                            <UserX aria-hidden="true" />
-                          ) : (
+                        {!isMine && currentUserId !== undefined ? (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              onAssign?.(ticket, currentUserId)
+                            }
+                          >
                             <UserCheck aria-hidden="true" />
-                          )}
-                          {isMine ? 'Unassign me' : 'Assign to me'}
-                        </DropdownMenuItem>
+                            Assign to me
+                          </DropdownMenuItem>
+                        ) : null}
 
                         {statuses.length > 0 ? (
                           <DropdownMenuSub>
@@ -215,13 +213,6 @@ export function TicketTable({
                                 {PRIORITY_LABELS[priority]}
                               </DropdownMenuItem>
                             ))}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              disabled={ticket.priority === null}
-                              onSelect={() => onPriorityChange?.(ticket, null)}
-                            >
-                              No priority
-                            </DropdownMenuItem>
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>
 

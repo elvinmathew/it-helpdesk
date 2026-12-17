@@ -5,7 +5,13 @@ import type {
   Priority,
   Status,
 } from '../types'
-import { currentUser, getStatuses, listTickets, loadData } from './db'
+import {
+  currentUser,
+  getStatuses,
+  isOverdue,
+  listTickets,
+  loadData,
+} from './db'
 
 const LATENCY_MS = 300
 
@@ -14,7 +20,7 @@ function wait(): Promise<void> {
 }
 
 const INACTIVE_STATUS_NAMES = new Set(['resolved', 'closed'])
-const PRIORITIES: Array<Priority | null> = ['high', 'medium', 'low', null]
+const PRIORITIES: Array<Priority | null> = ['HIGH', 'MEDIUM', 'LOW', null]
 
 function isOpen(status: Status): boolean {
   return !INACTIVE_STATUS_NAMES.has(status.name.toLowerCase())
@@ -43,12 +49,17 @@ export async function mockAgentDashboard(): Promise<AgentDashboard> {
   const openStatusIds = new Set(
     statuses.filter(isOpen).map((status) => status.id),
   )
+  const overdueIds = new Set(
+    loadData()
+      .tickets.filter(isOverdue)
+      .map((ticket) => ticket.id),
+  )
 
   return {
     unassignedCount: tickets.filter(
-      (ticket) => !ticket.assignedTo && openStatusIds.has(ticket.statusId),
+      (ticket) => ticket.assignedToId === null && openStatusIds.has(ticket.statusId),
     ).length,
-    overdueCount: tickets.filter((ticket) => ticket.overdue).length,
+    overdueCount: tickets.filter((ticket) => overdueIds.has(ticket.id)).length,
   }
 }
 
@@ -78,12 +89,16 @@ export async function mockAdminDashboard(): Promise<AdminDashboard> {
     count: tickets.filter((ticket) => ticket.priority === priority).length,
   }))
 
+  const overdueIds = new Set(
+    data.tickets.filter(isOverdue).map((ticket) => ticket.id),
+  )
+
   const byAgent = data.users
-    .filter((user) => user.role === 'agent' && user.active)
+    .filter((user) => user.role === 'AGENT' && user.active)
     .map((user) => ({
       agentId: user.id,
       agentName: user.name,
-      count: tickets.filter((ticket) => ticket.assignedTo === user.id).length,
+      count: tickets.filter((ticket) => ticket.assignedToId === user.id).length,
     }))
     .sort((left, right) => right.count - left.count)
 
@@ -94,11 +109,11 @@ export async function mockAdminDashboard(): Promise<AdminDashboard> {
     resolvedTickets: tickets.filter(
       (ticket) => ticket.statusName.toLowerCase() === 'resolved',
     ).length,
-    overdueTickets: tickets.filter((ticket) => ticket.overdue).length,
+    overdueTickets: tickets.filter((ticket) => overdueIds.has(ticket.id)).length,
     unassignedTickets: tickets.filter(
-      (ticket) => !ticket.assignedTo && openStatusIds.has(ticket.statusId),
+      (ticket) => ticket.assignedToId === null && openStatusIds.has(ticket.statusId),
     ).length,
-    activeAgents: data.users.filter((user) => user.role === 'agent' && user.active)
+    activeAgents: data.users.filter((user) => user.role === 'AGENT' && user.active)
       .length,
     byStatus,
     byCategory,

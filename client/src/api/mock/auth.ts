@@ -3,9 +3,9 @@ import {
   type AuthResponse,
   type LoginInput,
   type RegisterInput,
-  type User,
 } from '../types'
 import {
+  nextUserId,
   persistUsers,
   readUsers,
   toPublicUser,
@@ -32,13 +32,22 @@ export async function mockLogin(input: LoginInput): Promise<AuthResponse> {
     throw new ApiError('Incorrect email or password.', 401)
   }
 
+  if (!user.active) {
+    throw new ApiError(
+      'Your account has been deactivated. Contact an administrator.',
+      403,
+    )
+  }
+
   return {
     token: `mock-${crypto.randomUUID()}`,
     user: toPublicUser(user),
   }
 }
 
-export async function mockRegister(input: RegisterInput): Promise<User> {
+export async function mockRegister(
+  input: RegisterInput,
+): Promise<AuthResponse> {
   await wait()
 
   const email = normalizeEmail(input.email)
@@ -51,10 +60,10 @@ export async function mockRegister(input: RegisterInput): Promise<User> {
   }
 
   const user: StoredUser = {
-    id: crypto.randomUUID(),
+    id: nextUserId(users),
     name: input.name.trim(),
     email,
-    role: 'employee',
+    role: 'EMPLOYEE',
     password: input.password,
     active: true,
     createdAt: new Date().toISOString(),
@@ -62,5 +71,8 @@ export async function mockRegister(input: RegisterInput): Promise<User> {
 
   persistUsers([...users, user])
 
-  return toPublicUser(user)
+  return {
+    token: `mock-${crypto.randomUUID()}`,
+    user: toPublicUser(user),
+  }
 }
