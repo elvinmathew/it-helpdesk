@@ -3,7 +3,7 @@ package com.helpdesk.it_helpdesk_backend.user;
 import java.time.Instant;
 
 public record UserResponse(
-        Long id,
+        String id,
         String name,
         String email,
         Role role,
@@ -12,7 +12,7 @@ public record UserResponse(
 ) {
     public static UserResponse from(User user) {
         return new UserResponse(
-                user.getId(),
+                String.valueOf(user.getId()),
                 user.getName(),
                 user.getEmail(),
                 user.getRole(),

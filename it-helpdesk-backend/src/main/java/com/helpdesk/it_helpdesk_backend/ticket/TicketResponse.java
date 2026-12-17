@@ -23,13 +23,14 @@ public record TicketResponse(
         String assignedToName,
         Instant createdAt,
         Instant updatedAt,
+        boolean overdue,
         List<CommentItem> comments,
         List<HistoryItem> history
 ) {
     public record CommentItem(Long id, String authorName, String authorRole, String message, Instant createdAt) {}
     public record HistoryItem(Long id, String fromStatus, String toStatus, String changedBy, Instant changedAt) {}
 
-    public static TicketResponse summary(Ticket t) {
+    public static TicketResponse summary(Ticket t, boolean overdue) {
         return new TicketResponse(
                 t.getId(), t.getTitle(), t.getDescription(),
                 t.getCategory().getId(), t.getCategory().getName(),
@@ -38,12 +39,12 @@ public record TicketResponse(
                 t.getCreatedBy().getId(), t.getCreatedBy().getName(),
                 t.getAssignedTo() != null ? t.getAssignedTo().getId() : null,
                 t.getAssignedTo() != null ? t.getAssignedTo().getName() : null,
-                t.getCreatedAt(), t.getUpdatedAt(),
+                t.getCreatedAt(), t.getUpdatedAt(), overdue,
                 null, null
         );
     }
 
-    public static TicketResponse detailed(Ticket t, List<Comment> comments, List<StatusHistory> history) {
+    public static TicketResponse detailed(Ticket t, boolean overdue, List<Comment> comments, List<StatusHistory> history) {
         var commentItems = comments.stream()
                 .map(c -> new CommentItem(c.getId(), c.getAuthor().getName(), c.getAuthor().getRole().name(), c.getMessage(), c.getCreatedAt()))
                 .toList();
@@ -66,7 +67,7 @@ public record TicketResponse(
                 t.getCreatedBy().getId(), t.getCreatedBy().getName(),
                 t.getAssignedTo() != null ? t.getAssignedTo().getId() : null,
                 t.getAssignedTo() != null ? t.getAssignedTo().getName() : null,
-                t.getCreatedAt(), t.getUpdatedAt(),
+                t.getCreatedAt(), t.getUpdatedAt(), overdue,
                 commentItems, historyItems
         );
     }

@@ -1,5 +1,8 @@
 package com.helpdesk.it_helpdesk_backend.ticket;
 
+import com.helpdesk.it_helpdesk_backend.autorule.AutoRule;
+import com.helpdesk.it_helpdesk_backend.autorule.AutoRuleRepository;
+import com.helpdesk.it_helpdesk_backend.autorule.AutoRuleScheduler;
 import com.helpdesk.it_helpdesk_backend.category.Category;
 import com.helpdesk.it_helpdesk_backend.category.CategoryRepository;
 import com.helpdesk.it_helpdesk_backend.comment.Comment;
@@ -26,6 +29,7 @@ public class TicketService {
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
     private final StatusHistoryRepository statusHistoryRepository;
+    private final AutoRuleRepository autoRuleRepository;
 
     public TicketService(
             TicketRepository ticketRepository,
@@ -33,7 +37,8 @@ public class TicketService {
             StatusRepository statusRepository,
             UserRepository userRepository,
             CommentRepository commentRepository,
-            StatusHistoryRepository statusHistoryRepository
+            StatusHistoryRepository statusHistoryRepository,
+            AutoRuleRepository autoRuleRepository
     ) {
         this.ticketRepository = ticketRepository;
         this.categoryRepository = categoryRepository;
@@ -41,6 +46,7 @@ public class TicketService {
         this.userRepository = userRepository;
         this.commentRepository = commentRepository;
         this.statusHistoryRepository = statusHistoryRepository;
+        this.autoRuleRepository = autoRuleRepository;
     }
 
     @Transactional
@@ -69,7 +75,7 @@ public class TicketService {
         initialHistory.setChangedBy(currentUser);
         statusHistoryRepository.save(initialHistory);
 
-        return TicketResponse.summary(saved);
+        return TicketResponse.summary(saved, false);
     }
 
     @Transactional(readOnly = true)
@@ -85,13 +91,15 @@ public class TicketService {
                 ? ticketRepository.findByCreatedByIdOrderByCreatedAtDesc(currentUser.getId())
                 : ticketRepository.findAllByOrderByCreatedAtDesc();
 
+        List<AutoRule> rules = autoRuleRepository.findAll();
+
         return base.stream()
                 .filter(t -> statusId == null || t.getStatus().getId().equals(statusId))
                 .filter(t -> priority == null || t.getPriority() == priority)
                 .filter(t -> categoryId == null || t.getCategory().getId().equals(categoryId))
                 .filter(t -> assigneeId == null || (t.getAssignedTo() != null && t.getAssignedTo().getId().equals(assigneeId)))
                 .filter(t -> search == null || search.isBlank() || t.getTitle().toLowerCase().contains(search.trim().toLowerCase()))
-                .map(TicketResponse::summary)
+                .map(t -> TicketResponse.summary(t, AutoRuleScheduler.isOverdue(t, rules)))
                 .toList();
     }
 
@@ -99,8 +107,10 @@ public class TicketService {
     public TicketResponse getById(Long id, User currentUser) {
         Ticket ticket = findTicketOrThrow(id);
         enforceCanAccess(ticket, currentUser);
+        boolean overdue = AutoRuleScheduler.isOverdue(ticket, autoRuleRepository.findAll());
         return TicketResponse.detailed(
                 ticket,
+                overdue,
                 commentRepository.findByTicketIdOrderByCreatedAtAsc(id),
                 statusHistoryRepository.findByTicketIdOrderByChangedAtAsc(id)
         );
