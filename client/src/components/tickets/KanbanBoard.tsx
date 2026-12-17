@@ -39,18 +39,28 @@ function PriorityPicker({
   ticket: Ticket
   onChange: (ticket: Ticket, priority: Priority) => void
 }) {
+  const label = ticket.priority
+    ? PRIORITY_LABELS[ticket.priority]
+    : 'No priority'
+
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
           onClick={(event) => event.stopPropagation()}
-          className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
+            ticket.priority
+              ? priorityTone(ticket.priority)
+              : 'border-slate-200 bg-white text-slate-500',
+          )}
           aria-label={`Change priority for ticket #${ticket.id}`}
           title="Change priority"
         >
+          {label}
           <ChartNoAxesColumnIncreasing
-            className="size-3.5"
+            className="size-3"
             aria-hidden="true"
           />
         </button>
@@ -188,29 +198,25 @@ export function KanbanBoard({
                               </p>
 
                               <div className="mt-3 flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 items-center gap-1">
-                                  {ticket.priority ? (
-                                    <span
-                                      className={cn(
-                                        'rounded-full border px-2 py-0.5 text-[11px] font-medium',
-                                        priorityTone(ticket.priority),
-                                      )}
-                                    >
-                                      {PRIORITY_LABELS[ticket.priority]}
-                                    </span>
-                                  ) : (
-                                    <span className="text-[11px] text-slate-400">
-                                      No priority
-                                    </span>
-                                  )}
-
-                                  {onPriorityChange ? (
-                                    <PriorityPicker
-                                      ticket={ticket}
-                                      onChange={onPriorityChange}
-                                    />
-                                  ) : null}
-                                </div>
+                                {onPriorityChange ? (
+                                  <PriorityPicker
+                                    ticket={ticket}
+                                    onChange={onPriorityChange}
+                                  />
+                                ) : ticket.priority ? (
+                                  <span
+                                    className={cn(
+                                      'rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                                      priorityTone(ticket.priority),
+                                    )}
+                                  >
+                                    {PRIORITY_LABELS[ticket.priority]}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">
+                                    No priority
+                                  </span>
+                                )}
 
                                 {ticket.assignedToId !== null ? (
                                   <span
