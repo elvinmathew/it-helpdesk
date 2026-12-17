@@ -268,6 +268,7 @@ export function AgentDashboard() {
                 tickets={visibleTickets}
                 statuses={statuses}
                 onMove={handleMove}
+                onPriorityChange={handlePriority}
                 pendingTicketId={pendingTicketId}
               />
             </TabsContent>
