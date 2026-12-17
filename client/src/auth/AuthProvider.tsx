@@ -15,7 +15,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const register = useCallback(async (input: RegisterInput) => {
-    return authApi.register(input)
+    const next = await authApi.register(input)
+    saveSession(next)
+    setSession(next)
+    return next.user
   }, [])
 
   const logout = useCallback(() => {

@@ -3,7 +3,9 @@ import { LoaderCircle, Mail, User } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useAuth } from '../auth/context'
+import { homePath } from '../auth/roles'
 import { AuthLayout } from '../components/auth/AuthLayout'
 import { PasswordField } from '../components/auth/PasswordField'
 import { Button } from '@/components/ui/button'
@@ -36,19 +38,14 @@ export function SignupPage() {
     setFormError(null)
 
     try {
-      await createAccount({
+      const user = await createAccount({
         name: values.name,
         email: values.email,
         password: values.password,
       })
 
-      navigate('/login', {
-        replace: true,
-        state: {
-          notice: 'Your account was created. Sign in to continue.',
-          email: values.email,
-        },
-      })
+      toast.success('Your account was created. Welcome to the helpdesk.')
+      navigate(homePath(user.role), { replace: true })
     } catch (error) {
       applyApiError(error, setError, setFormError, [
         'name',
