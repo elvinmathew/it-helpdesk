@@ -4,7 +4,6 @@ import type { Role, User } from '../types'
 // because this data never leaves the browser. Do not copy this into the backend.
 export interface StoredUser extends User {
   password: string
-  active: boolean
   createdAt: string
 }
 
@@ -22,27 +21,27 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     label: 'Employee',
     email: 'employee@helpdesk.local',
     password: 'Password123!',
-    role: 'employee',
+    role: 'EMPLOYEE',
   },
   {
     label: 'Agent',
     email: 'agent@helpdesk.local',
     password: 'Password123!',
-    role: 'agent',
+    role: 'AGENT',
   },
   {
     label: 'Admin',
     email: 'admin@helpdesk.local',
     password: 'Password123!',
-    role: 'admin',
+    role: 'ADMIN',
   },
 ]
 
 function seedUsers(): StoredUser[] {
   const createdAt = new Date().toISOString()
 
-  return DEMO_ACCOUNTS.map((account) => ({
-    id: `demo-${account.role}`,
+  return DEMO_ACCOUNTS.map((account, index) => ({
+    id: index + 1,
     name: `Demo ${account.label}`,
     email: account.email,
     role: account.role,
@@ -82,6 +81,16 @@ export function readUsers(): StoredUser[] {
 
 export function persistUsers(users: StoredUser[]): void {
   writeUsers(users)
+}
+
+export function resetUsers(): StoredUser[] {
+  const users = seedUsers()
+  writeUsers(users)
+  return users
+}
+
+export function nextUserId(users: StoredUser[]): number {
+  return users.reduce((max, user) => Math.max(max, user.id), 0) + 1
 }
 
 export function toPublicUser(user: StoredUser): User {
