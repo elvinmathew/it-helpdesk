@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Status, Ticket } from '../../api/types'
 import {
   initials,
+  isOverdue,
   priorityTone,
   PRIORITY_LABELS,
   statusDot,
@@ -19,8 +20,8 @@ import { OverdueBadge } from './TicketBadges'
 interface KanbanBoardProps {
   tickets: Ticket[]
   statuses: Status[]
-  onMove: (ticketId: string, statusId: string) => void
-  pendingTicketId?: string | null
+  onMove: (ticketId: number, statusId: number) => void
+  pendingTicketId?: number | null
 }
 
 export function KanbanBoard({
@@ -39,7 +40,7 @@ export function KanbanBoard({
       return
     }
 
-    onMove(draggableId, destination.droppableId)
+    onMove(Number(draggableId), Number(destination.droppableId))
   }
 
   return (
@@ -67,7 +68,7 @@ export function KanbanBoard({
                 </span>
               </div>
 
-              <Droppable droppableId={status.id}>
+              <Droppable droppableId={String(status.id)}>
                 {(provided, snapshot) => (
                   <div
                     ref={provided.innerRef}
@@ -82,7 +83,7 @@ export function KanbanBoard({
                       {items.map((ticket, index) => (
                         <Draggable
                           key={ticket.id}
-                          draggableId={ticket.id}
+                          draggableId={String(ticket.id)}
                           index={index}
                         >
                           {(dragProvided, dragSnapshot) => (
@@ -102,14 +103,14 @@ export function KanbanBoard({
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-mono text-[11px] text-slate-500">
-                                  {ticket.id}
+                                  #{ticket.id}
                                 </span>
                                 {pendingTicketId === ticket.id ? (
                                   <LoaderCircle
                                     className="size-3.5 animate-spin text-brand-600"
                                     aria-label="Updating status"
                                   />
-                                ) : ticket.overdue ? (
+                                ) : isOverdue(ticket) ? (
                                   <OverdueBadge />
                                 ) : null}
                               </div>
@@ -138,7 +139,7 @@ export function KanbanBoard({
                                   </span>
                                 )}
 
-                                {ticket.assignedTo ? (
+                                {ticket.assignedToId !== null ? (
                                   <span
                                     className="flex size-6 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600"
                                     title={ticket.assignedToName ?? ''}

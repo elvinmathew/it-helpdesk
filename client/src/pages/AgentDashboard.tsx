@@ -28,11 +28,23 @@ import { useAsyncData } from '../lib/use-async-data'
 type View = 'kanban' | 'table'
 
 function readFilters(params: URLSearchParams): Filters {
+  const statusId = Number(params.get('status'))
+  const categoryId = Number(params.get('category'))
+  const assigneeId = Number(params.get('assignee'))
+  const rawPriority = params.get('priority')
+
   return {
-    statusId: params.get('status') ?? undefined,
-    priority: (params.get('priority') as Priority | null) ?? undefined,
-    categoryId: params.get('category') ?? undefined,
-    assignee: params.get('assignee') ?? undefined,
+    statusId: Number.isInteger(statusId) && statusId > 0 ? statusId : undefined,
+    priority:
+      rawPriority === 'LOW' ||
+      rawPriority === 'MEDIUM' ||
+      rawPriority === 'HIGH'
+        ? rawPriority
+        : undefined,
+    categoryId:
+      Number.isInteger(categoryId) && categoryId > 0 ? categoryId : undefined,
+    assigneeId:
+      Number.isInteger(assigneeId) && assigneeId > 0 ? assigneeId : undefined,
     search: params.get('q') ?? undefined,
   }
 }
@@ -40,10 +52,16 @@ function readFilters(params: URLSearchParams): Filters {
 function writeFilters(filters: Filters): URLSearchParams {
   const params = new URLSearchParams()
 
-  if (filters.statusId) params.set('status', filters.statusId)
+  if (filters.statusId !== undefined) {
+    params.set('status', String(filters.statusId))
+  }
   if (filters.priority) params.set('priority', filters.priority)
-  if (filters.categoryId) params.set('category', filters.categoryId)
-  if (filters.assignee) params.set('assignee', filters.assignee)
+  if (filters.categoryId !== undefined) {
+    params.set('category', String(filters.categoryId))
+  }
+  if (filters.assigneeId !== undefined) {
+    params.set('assignee', String(filters.assigneeId))
+  }
   if (filters.search) params.set('q', filters.search)
 
   return params
@@ -53,7 +71,7 @@ export function AgentDashboard() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [view, setView] = useState<View>('kanban')
-  const [pendingTicketId, setPendingTicketId] = useState<string | null>(null)
+  const [pendingTicketId, setPendingTicketId] = useState<number | null>(null)
   const filters = readFilters(searchParams)
 
   const dashboard = useAsyncData(() => dashboardApi.agent(), 'agent')
@@ -72,10 +90,10 @@ export function AgentDashboard() {
   const statuses = catalog.data?.statuses ?? []
   const categories = catalog.data?.categories ?? []
   const hasFilters = Boolean(
-    filters.statusId ||
+    filters.statusId !== undefined ||
       filters.priority ||
-      filters.categoryId ||
-      filters.assignee ||
+      filters.categoryId !== undefined ||
+      filters.assigneeId !== undefined ||
       filters.search,
   )
 
@@ -94,7 +112,7 @@ export function AgentDashboard() {
     }
   }
 
-  const handleMove = async (ticketId: string, statusId: string) => {
+  const handleMove = async (ticketId: number, statusId: number) => {
     const status = statuses.find((item) => item.id === statusId)
     if (!status) return
 
@@ -112,7 +130,7 @@ export function AgentDashboard() {
     }
   }
 
-  const handleStatusChange = (ticket: Ticket, statusId: string) => {
+  const handleStatusChange = (ticket: Ticket, statusId: number) => {
     const status = statuses.find((item) => item.id === statusId)
     void run(
       () => ticketsApi.setStatus(ticket.id, statusId),
@@ -120,38 +138,29 @@ export function AgentDashboard() {
     )
   }
 
-  const handleAssign = (ticket: Ticket, assigneeId: string | null) => {
+  const handleAssign = (ticket: Ticket, assigneeId: number) => {
     const message =
-      assigneeId === null
-        ? 'Ticket unassigned'
-        : assigneeId === user?.id
-          ? 'Ticket assigned to you'
-          : 'Ticket reassigned'
+      assigneeId === user?.id ? 'Ticket assigned to you' : 'Ticket reassigned'
 
     void run(() => ticketsApi.assign(ticket.id, assigneeId), message)
   }
 
-  const handlePriority = (ticket: Ticket, priority: Priority | null) => {
+  const handlePriority = (ticket: Ticket, priority: Priority) => {
     void run(
       () => ticketsApi.setPriority(ticket.id, priority),
-      priority
-        ? `Priority set to ${PRIORITY_LABELS[priority]}`
-        : 'Priority cleared',
+      `Priority set to ${PRIORITY_LABELS[priority]}`,
     )
   }
 
   const assigneeOptions = user
-    ? [
-        { value: 'unassigned', label: 'Unassigned' },
-        { value: user.id, label: 'Assigned to me' },
-      ]
+    ? [{ value: user.id, label: 'Assigned to me' }]
     : []
 
   return (
     <AppShell>
       <div>
         <p className="text-sm font-medium text-brand-700">
-          {user?.role === 'admin' ? 'Admin workspace' : 'Agent workspace'}
+          {user?.role === 'ADMIN' ? 'Admin workspace' : 'Agent workspace'}
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
           Ticket queue

@@ -14,10 +14,22 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { FeedbackAlert } from '../components/ui/FeedbackAlert'
 import { useAsyncData } from '../lib/use-async-data'
 
+function parseId(value: string | null): number | undefined {
+  if (!value) return undefined
+  const id = Number(value)
+  return Number.isInteger(id) && id > 0 ? id : undefined
+}
+
+function parsePriority(value: string | null): Priority | undefined {
+  return value === 'LOW' || value === 'MEDIUM' || value === 'HIGH'
+    ? value
+    : undefined
+}
+
 function readFilters(params: URLSearchParams): Filters {
   return {
-    statusId: params.get('status') ?? undefined,
-    priority: (params.get('priority') as Priority | null) ?? undefined,
+    statusId: parseId(params.get('status')),
+    priority: parsePriority(params.get('priority')),
     search: params.get('q') ?? undefined,
   }
 }
@@ -25,7 +37,9 @@ function readFilters(params: URLSearchParams): Filters {
 function writeFilters(filters: Filters): URLSearchParams {
   const params = new URLSearchParams()
 
-  if (filters.statusId) params.set('status', filters.statusId)
+  if (filters.statusId !== undefined) {
+    params.set('status', String(filters.statusId))
+  }
   if (filters.priority) params.set('priority', filters.priority)
   if (filters.search) params.set('q', filters.search)
 
@@ -51,7 +65,9 @@ export function EmployeeDashboard() {
   }
 
   const statuses = catalog.data ?? []
-  const hasFilters = Boolean(filters.statusId || filters.priority || filters.search)
+  const hasFilters = Boolean(
+    filters.statusId !== undefined || filters.priority || filters.search,
+  )
 
   return (
     <AppShell>
