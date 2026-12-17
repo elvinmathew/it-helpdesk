@@ -9,7 +9,6 @@ import {
   mockSetStatus,
 } from './mock/tickets'
 import type {
-  Comment,
   CreateTicketInput,
   Priority,
   Ticket,
@@ -18,15 +17,16 @@ import type {
 } from './types'
 
 /**
- * The ticket contract:
+ * Ticket contract (Spring Boot):
  *
- *   GET    /tickets                  -> Ticket[]
- *   GET    /tickets/{id}             -> TicketDetail
- *   POST   /tickets                  -> Ticket
- *   PATCH  /tickets/{id}/status      -> 204 (callers reload)
- *   PATCH  /tickets/{id}/assign      -> 204 (callers reload)
- *   PATCH  /tickets/{id}/priority    -> 204 (callers reload)
- *   POST   /tickets/{id}/comments    -> Comment
+ *   GET    /tickets                  -> Ticket[] (summaries)
+ *   GET    /tickets/{id}             -> TicketDetail (comments + history)
+ *   POST   /tickets                  -> Ticket (201, summary)
+ *   PATCH  /tickets/{id}/status      -> TicketDetail
+ *   PATCH  /tickets/{id}/assign      -> TicketDetail ({ agentId?, priority? })
+ *   POST   /tickets/{id}/comments    -> TicketDetail (201)
+ *
+ * There is no separate priority route: priority is set through /assign.
  */
 export const ticketsApi = {
   list(filters: TicketFilters = {}): Promise<Ticket[]> {
@@ -36,10 +36,16 @@ export const ticketsApi = {
 
     const params = new URLSearchParams()
 
-    if (filters.statusId) params.set('statusId', filters.statusId)
+    if (filters.statusId !== undefined) {
+      params.set('statusId', String(filters.statusId))
+    }
     if (filters.priority) params.set('priority', filters.priority)
-    if (filters.categoryId) params.set('categoryId', filters.categoryId)
-    if (filters.assignee) params.set('assignee', filters.assignee)
+    if (filters.categoryId !== undefined) {
+      params.set('categoryId', String(filters.categoryId))
+    }
+    if (filters.assigneeId !== undefined) {
+      params.set('assigneeId', String(filters.assigneeId))
+    }
     if (filters.search) params.set('search', filters.search)
 
     const query = params.toString()
@@ -47,7 +53,7 @@ export const ticketsApi = {
     return request<Ticket[]>(`/tickets${query ? `?${query}` : ''}`)
   },
 
-  get(ticketId: string): Promise<TicketDetail> {
+  get(ticketId: number): Promise<TicketDetail> {
     if (USE_MOCK) {
       return mockGetTicket(ticketId)
     }
@@ -63,7 +69,7 @@ export const ticketsApi = {
     return request<Ticket>('/tickets', { method: 'POST', body: input })
   },
 
-  async setStatus(ticketId: string, statusId: string): Promise<void> {
+  async setStatus(ticketId: number, statusId: number): Promise<void> {
     if (USE_MOCK) {
       await mockSetStatus(ticketId, statusId)
       return
@@ -75,39 +81,36 @@ export const ticketsApi = {
     })
   },
 
-  async assign(ticketId: string, assigneeId: string | null): Promise<void> {
+  async assign(ticketId: number, agentId: number): Promise<void> {
     if (USE_MOCK) {
-      await mockAssignTicket(ticketId, assigneeId)
+      await mockAssignTicket(ticketId, agentId)
       return
     }
 
     await request(`/tickets/${ticketId}/assign`, {
       method: 'PATCH',
-      body: { assigneeId },
+      body: { agentId },
     })
   },
 
-  async setPriority(
-    ticketId: string,
-    priority: Priority | null,
-  ): Promise<void> {
+  async setPriority(ticketId: number, priority: Priority): Promise<void> {
     if (USE_MOCK) {
       await mockSetPriority(ticketId, priority)
       return
     }
 
-    await request(`/tickets/${ticketId}/priority`, {
+    await request(`/tickets/${ticketId}/assign`, {
       method: 'PATCH',
       body: { priority },
     })
   },
 
-  addComment(ticketId: string, message: string): Promise<Comment> {
+  addComment(ticketId: number, message: string): Promise<TicketDetail> {
     if (USE_MOCK) {
       return mockAddComment(ticketId, message)
     }
 
-    return request<Comment>(`/tickets/${ticketId}/comments`, {
+    return request<TicketDetail>(`/tickets/${ticketId}/comments`, {
       method: 'POST',
       body: { message },
     })

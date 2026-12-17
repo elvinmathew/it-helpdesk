@@ -1,25 +1,17 @@
-import { request, USE_MOCK } from './client'
 import { mockListCategories, mockListStatuses } from './mock/tickets'
 import type { Category, Status } from './types'
 
 /**
- *   GET /statuses   -> Status[]
- *   GET /categories -> Category[]
+ * The Spring Boot backend does not expose /statuses or /categories yet, so the
+ * catalog is always served from the mock (IDs and order mirror DataSeeder) even
+ * while auth and tickets talk to the real API.
  */
 export const catalogApi = {
   statuses(): Promise<Status[]> {
-    if (USE_MOCK) {
-      return mockListStatuses()
-    }
-
-    return request<Status[]>('/statuses')
+    return mockListStatuses()
   },
 
   categories(): Promise<Category[]> {
-    if (USE_MOCK) {
-      return mockListCategories()
-    }
-
-    return request<Category[]>('/categories')
+    return mockListCategories()
   },
 }

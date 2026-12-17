@@ -1,4 +1,3 @@
-import { request, USE_MOCK } from './client'
 import {
   mockAdminDashboard,
   mockAgentDashboard,
@@ -10,28 +9,20 @@ import type {
   EmployeeDashboard,
 } from './types'
 
+/**
+ * The Spring Boot backend does not expose /dashboard/* yet, so every role's
+ * summary is computed from the in-browser mock data.
+ */
 export const dashboardApi = {
   employee(): Promise<EmployeeDashboard> {
-    if (USE_MOCK) {
-      return mockEmployeeDashboard()
-    }
-
-    return request<EmployeeDashboard>('/dashboard/employee')
+    return mockEmployeeDashboard()
   },
 
   agent(): Promise<AgentDashboard> {
-    if (USE_MOCK) {
-      return mockAgentDashboard()
-    }
-
-    return request<AgentDashboard>('/dashboard/agent')
+    return mockAgentDashboard()
   },
 
   admin(): Promise<AdminDashboard> {
-    if (USE_MOCK) {
-      return mockAdminDashboard()
-    }
-
-    return request<AdminDashboard>('/dashboard/admin')
+    return mockAdminDashboard()
   },
 }
