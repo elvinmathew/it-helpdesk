@@ -184,7 +184,7 @@ export function TicketDetailPage() {
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="space-y-6">
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
                   <CardTitle className="text-sm font-semibold text-slate-900">
                     Description
                   </CardTitle>
@@ -197,7 +197,7 @@ export function TicketDetailPage() {
               </Card>
 
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
                   <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <MessageSquare
                       className="size-4 text-slate-500"
@@ -283,7 +283,7 @@ export function TicketDetailPage() {
               </Card>
 
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
                   <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <Clock3
                       className="size-4 text-slate-500"
@@ -324,7 +324,7 @@ export function TicketDetailPage() {
 
             <div className="space-y-6">
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
                   <CardTitle className="text-sm font-semibold text-slate-900">
                     Details
                   </CardTitle>
@@ -370,7 +370,7 @@ export function TicketDetailPage() {
 
               {canManage ? (
                 <Card className="gap-0 py-0 shadow-none">
-                  <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+                  <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
                     <CardTitle className="text-sm font-semibold text-slate-900">
                       Actions
                     </CardTitle>

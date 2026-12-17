@@ -62,7 +62,7 @@ function CategoryBreakdown({ data }: { data: CategoryCount[] }) {
 
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
         <CardTitle className="text-sm font-semibold text-slate-900">
           Tickets by category
         </CardTitle>
@@ -92,7 +92,7 @@ function PriorityBreakdown({ data }: { data: PriorityCount[] }) {
 
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
         <CardTitle className="text-sm font-semibold text-slate-900">
           Tickets by priority
         </CardTitle>
