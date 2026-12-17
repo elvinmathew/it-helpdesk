@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { catalogApi } from '../api/catalog'
-import { dashboardApi } from '../api/dashboard'
 import { ticketsApi } from '../api/tickets'
 import type {
   Priority,
@@ -21,7 +20,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { FeedbackAlert } from '../components/ui/FeedbackAlert'
+import { buildAgentDashboard } from '../lib/dashboard-stats'
 import { errorMessage } from '../lib/errors'
+import { filterTickets } from '../lib/ticket-filters'
 import { PRIORITY_LABELS } from '../lib/ticket-meta'
 import { useAsyncData } from '../lib/use-async-data'
 
@@ -74,7 +75,6 @@ export function AgentDashboard() {
   const [pendingTicketId, setPendingTicketId] = useState<number | null>(null)
   const filters = readFilters(searchParams)
 
-  const dashboard = useAsyncData(() => dashboardApi.agent(), 'agent')
   const catalog = useAsyncData(
     () =>
       Promise.all([catalogApi.statuses(), catalogApi.categories()]).then(
@@ -82,10 +82,12 @@ export function AgentDashboard() {
       ),
     'agent-catalog',
   )
-  const tickets = useAsyncData(
-    () => ticketsApi.list(filters),
-    JSON.stringify(filters),
-  )
+  const tickets = useAsyncData(() => ticketsApi.list(), 'agent-tickets')
+
+  const allTickets = tickets.data ?? []
+  const dashboard = buildAgentDashboard(allTickets)
+  const visibleTickets = filterTickets(allTickets, filters)
+  const statsLoading = tickets.loading && !tickets.data
 
   const statuses = catalog.data?.statuses ?? []
   const categories = catalog.data?.categories ?? []
@@ -105,7 +107,6 @@ export function AgentDashboard() {
     try {
       await action()
       toast.success(message)
-      dashboard.reload()
       tickets.reload()
     } catch (error) {
       toast.error(errorMessage(error))
@@ -121,7 +122,6 @@ export function AgentDashboard() {
     try {
       await ticketsApi.setStatus(ticketId, statusId)
       toast.success(`Moved to ${status.name}`)
-      dashboard.reload()
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
@@ -170,25 +170,21 @@ export function AgentDashboard() {
         </p>
       </div>
 
-      {dashboard.error ? (
-        <FeedbackAlert className="mt-6">{dashboard.error}</FeedbackAlert>
-      ) : null}
-
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <StatCard
           label="Unassigned tickets"
-          value={dashboard.data?.unassignedCount ?? 0}
+          value={dashboard.unassignedCount}
           hint="Open or in progress with no owner"
           icon={Inbox}
-          loading={dashboard.loading}
+          loading={statsLoading}
         />
         <StatCard
           label="Overdue tickets"
-          value={dashboard.data?.overdueCount ?? 0}
+          value={dashboard.overdueCount}
           hint="Open, unassigned, older than 24 hours"
           icon={Clock3}
           tone="red"
-          loading={dashboard.loading}
+          loading={statsLoading}
         />
       </div>
 
@@ -218,8 +214,8 @@ export function AgentDashboard() {
 
           {!tickets.loading && tickets.data ? (
             <p className="text-xs text-slate-500">
-              {tickets.data.length}{' '}
-              {tickets.data.length === 1 ? 'ticket' : 'tickets'}
+              {visibleTickets.length}{' '}
+              {visibleTickets.length === 1 ? 'ticket' : 'tickets'}
             </p>
           ) : null}
         </div>
@@ -244,7 +240,7 @@ export function AgentDashboard() {
               <Skeleton key={row} className="h-16 w-full" />
             ))}
           </div>
-        ) : tickets.data && tickets.data.length === 0 ? (
+        ) : tickets.data && visibleTickets.length === 0 ? (
           <TicketEmptyState
             className="mt-4"
             title={hasFilters ? 'No matching tickets' : 'The queue is clear'}
@@ -269,7 +265,7 @@ export function AgentDashboard() {
           <>
             <TabsContent value="kanban" className="mt-4">
               <KanbanBoard
-                tickets={tickets.data ?? []}
+                tickets={visibleTickets}
                 statuses={statuses}
                 onMove={handleMove}
                 pendingTicketId={pendingTicketId}
@@ -278,7 +274,7 @@ export function AgentDashboard() {
 
             <TabsContent value="table" className="mt-4">
               <TicketTable
-                tickets={tickets.data ?? []}
+                tickets={visibleTickets}
                 perspective="agent"
                 statuses={statuses}
                 currentUserId={user?.id}

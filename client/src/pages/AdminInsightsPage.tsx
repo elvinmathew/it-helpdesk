@@ -6,7 +6,8 @@ import {
   UserX,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { dashboardApi } from '../api/dashboard'
+import { adminApi } from '../api/admin'
+import { ticketsApi } from '../api/tickets'
 import type { CategoryCount, PriorityCount } from '../api/types'
 import { AppShell } from '../components/layout/AppShell'
 import { AgentWorkload } from '../components/dashboard/AgentWorkload'
@@ -15,6 +16,7 @@ import { TicketsChart } from '../components/dashboard/TicketsChart'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FeedbackAlert } from '../components/ui/FeedbackAlert'
+import { buildAdminDashboard } from '../lib/dashboard-stats'
 import { PRIORITY_LABELS } from '../lib/ticket-meta'
 import { useAsyncData } from '../lib/use-async-data'
 import { cn } from '@/lib/utils'
@@ -120,7 +122,13 @@ function PriorityBreakdown({ data }: { data: PriorityCount[] }) {
 }
 
 export function AdminInsightsPage() {
-  const dashboard = useAsyncData(() => dashboardApi.admin(), 'admin-insights')
+  const dashboard = useAsyncData(
+    () =>
+      Promise.all([ticketsApi.list(), adminApi.users()]).then(
+        ([tickets, users]) => buildAdminDashboard(tickets, users),
+      ),
+    'admin-insights',
+  )
   const data = dashboard.data
   const loading = dashboard.loading && !data
 

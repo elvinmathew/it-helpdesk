@@ -5,9 +5,11 @@ authentication flow, role dashboards, ticket raising, the agent queue (kanban
 and table), and the admin overview.
 
 Authentication, tickets, the catalog, and admin users/statuses/categories talk to
-the Spring Boot API. Dashboards and the admin automation threshold still use an
-in-browser mock because the backend does not expose matching endpoints yet. Set
-`VITE_USE_MOCK=true` to run the whole app from the mock without a backend.
+the Spring Boot API. Dashboard and insight figures are computed in the browser
+from `GET /tickets` (plus `GET /admin/users` for active-agent workload). The
+admin automation threshold still uses an in-browser mock because the backend
+exposes rules with a different shape. Set `VITE_USE_MOCK=true` to run the whole
+app from the mock without a backend.
 
 ## Run
 
@@ -20,8 +22,8 @@ Open http://localhost:5173.
 
 - **With the backend (default, `VITE_USE_MOCK=false`):** start the Spring Boot
   API at `http://localhost:8080`, then run the dev server. Auth, tickets, the
-  catalog, and admin users/statuses/categories are served by Spring Boot through
-  the Vite `/api` proxy.
+  catalog, admin users/statuses/categories, and the dashboard stats built from
+  them are served by Spring Boot through the Vite `/api` proxy.
 - **Without the backend (`VITE_USE_MOCK=true`):** put `VITE_USE_MOCK=true` in
   `.env.local` and the mock serves everything.
 
@@ -67,7 +69,7 @@ backend returns a JWT from `/auth/register`).
 | `/tickets` (list/detail/create/status/assign/comments) | Spring Boot when `VITE_USE_MOCK=false`, else mock |
 | `/statuses`, `/categories`          | Spring Boot when `VITE_USE_MOCK=false`, else mock     |
 | `/admin/users/*`, `/admin/statuses/*`, `/admin/categories/*` | Spring Boot when `VITE_USE_MOCK=false`, else mock |
-| `/dashboard/employee`, `/dashboard/agent`, `/dashboard/admin` | Always mock             |
+| Dashboard and insight figures   | Derived client-side from `/tickets` (+ `/admin/users` for admin workload) |
 | Admin automation threshold (`/admin/settings`) | Always mock                               |
 
 The mock catalog uses the same IDs and order as `DataSeeder` (statuses `1–4`:
@@ -76,10 +78,12 @@ Network, VPN / Remote Access, Email and Collaboration, Account and Access,
 Printer and Scanner, Security, New Request, Other) so mock-mode tests stay in
 line with a freshly seeded backend.
 
-Consequences in mixed mode: dashboard totals and the overdue threshold still
-come from mock data, not from real backend tickets/rules. Admin user, status,
-category, and catalog changes are persisted in the backend and visible to every
-user.
+Consequences in mixed mode: every dashboard total is computed from the tickets
+returned by the active data source (Spring Boot or mock), and filters are applied
+client-side to that full list. The overdue threshold still comes from the mock,
+but overdue tickets themselves are derived from ticket `createdAt`/status/assignee
+(Open, unassigned, older than 24 hours). Admin user, status, category, and catalog
+changes are persisted in the backend and visible to every user.
 
 ## Backend contract
 
@@ -114,9 +118,8 @@ Because the backend has no priority endpoint, `ticketsApi.setPriority` sends
 `PATCH /tickets/{id}/assign` with `{ priority }`. The API also treats a missing
 or `null` assignee/priority as "leave unchanged", so the UI has no unassign,
 clear-priority, or unassigned-filter actions. The backend does not return an
-`overdue` flag; the ticket badge is derived client-side from the seeded rule
-(Open, unassigned, older than 24 hours) and dashboard overdue counts remain
-mock-derived.
+`overdue` flag; the ticket badge and the dashboard overdue counts are derived
+client-side from the same rule (Open, unassigned, older than 24 hours).
 
 ### Catalog
 
@@ -169,7 +172,8 @@ See `.env.development` and `.env.example`.
 
 - `VITE_USE_MOCK` — `false` (default) uses the Spring Boot API for auth,
   tickets, catalog, and admin users/statuses/categories; `true` uses the mock
-  for everything. Dashboards and automation settings always use the mock.
+  for everything. Dashboards compute stats from whichever ticket source is
+  active; automation settings always use the mock.
 - `VITE_API_URL` — defaults to `/api` to use the dev proxy. The proxy forwards
   `/api/*` and strips the `/api` prefix, so `/api/auth/login` reaches
   `/auth/login` on the backend. Set an absolute URL to bypass the proxy.

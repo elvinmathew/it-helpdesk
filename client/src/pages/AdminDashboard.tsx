@@ -9,7 +9,8 @@ import {
   Users,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { dashboardApi } from '../api/dashboard'
+import { adminApi } from '../api/admin'
+import { ticketsApi } from '../api/tickets'
 import { AppShell } from '../components/layout/AppShell'
 import { AgentWorkload } from '../components/dashboard/AgentWorkload'
 import { StatCard } from '../components/dashboard/StatCard'
@@ -18,10 +19,17 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FeedbackAlert } from '../components/ui/FeedbackAlert'
+import { buildAdminDashboard } from '../lib/dashboard-stats'
 import { useAsyncData } from '../lib/use-async-data'
 
 export function AdminDashboard() {
-  const dashboard = useAsyncData(() => dashboardApi.admin(), 'admin')
+  const dashboard = useAsyncData(
+    () =>
+      Promise.all([ticketsApi.list(), adminApi.users()]).then(
+        ([tickets, users]) => buildAdminDashboard(tickets, users),
+      ),
+    'admin-dashboard',
+  )
 
   return (
     <AppShell>
