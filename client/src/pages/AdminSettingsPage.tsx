@@ -287,7 +287,7 @@ function UsersCard({
 }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
           <UserCog className="size-4 text-slate-500" aria-hidden="true" />
           Users
@@ -351,8 +351,8 @@ function UsersCard({
                       variant="outline"
                       className={
                         user.active
-                          ? 'rounded-full border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'rounded-full border-slate-200 bg-slate-100 text-slate-600'
+                          ? 'rounded-md border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'rounded-md border-slate-200 bg-slate-100 text-slate-600'
                       }
                     >
                       {user.active ? 'Active' : 'Inactive'}
@@ -412,7 +412,7 @@ function TaxonomyCard({
 }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
         <CardTitle className="text-sm font-semibold text-slate-900">
           {title}
         </CardTitle>
@@ -469,8 +469,8 @@ function TaxonomyCard({
                   variant="outline"
                   className={
                     item.active
-                      ? 'rounded-full border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'rounded-full border-slate-200 bg-slate-100 text-slate-600'
+                      ? 'rounded-md border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'rounded-md border-slate-200 bg-slate-100 text-slate-600'
                   }
                 >
                   {item.active ? 'Active' : 'Inactive'}
@@ -505,7 +505,7 @@ function AutomationCard({
 
   return (
     <Card className="max-w-xl gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-50 px-5 py-4">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
           <Timer className="size-4 text-slate-500" aria-hidden="true" />
           Overdue rule

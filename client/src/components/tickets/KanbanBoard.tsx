@@ -50,7 +50,7 @@ function PriorityPicker({
           type="button"
           onClick={(event) => event.stopPropagation()}
           className={cn(
-            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
+            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
             ticket.priority
               ? priorityTone(ticket.priority)
               : 'border-slate-200 bg-white text-slate-500',
@@ -81,7 +81,7 @@ function PriorityPicker({
               disabled={ticket.priority === priority}
               onClick={() => onChange(ticket, priority)}
               className={cn(
-                'flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-xs transition-colors hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-50',
+                'flex w-full items-center justify-between px-2 py-1.5 text-left text-xs transition-colors hover:bg-slate-200 disabled:pointer-events-none disabled:opacity-50',
                 ticket.priority === priority && 'font-semibold',
               )}
             >
@@ -206,7 +206,7 @@ export function KanbanBoard({
                                 ) : ticket.priority ? (
                                   <span
                                     className={cn(
-                                      'rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                                      'rounded-md border px-2 py-0.5 text-[11px] font-medium',
                                       priorityTone(ticket.priority),
                                     )}
                                   >
