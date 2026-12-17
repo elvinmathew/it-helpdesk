@@ -287,7 +287,7 @@ function UsersCard({
 }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f3f0f0] px-5 py-5 flex items-center">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
         <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 h-full">
           <UserCog className="size-4 text-slate-500" aria-hidden="true" />
           Users
@@ -412,7 +412,7 @@ function TaxonomyCard({
 }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f3f0f0] px-5 py-5 flex items-center">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
         <CardTitle className="text-lg font-semibold text-slate-900 h-full">
           {title}
         </CardTitle>
@@ -505,7 +505,7 @@ function AutomationCard({
 
   return (
     <Card className="max-w-xl gap-0 py-0 shadow-none">
-      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f3f0f0] px-5 py-5 flex items-center">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
         <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 h-full">
           <Timer className="size-4 text-slate-500" aria-hidden="true" />
           Overdue rule
