@@ -8,7 +8,7 @@ export function StatusBadge({ name }: { name: string }) {
   return (
     <Badge
       variant="outline"
-      className={cn('rounded-full px-2.5 py-0.5 font-medium', statusTone(name))}
+      className={cn('px-2.5 py-0.5 font-medium', statusTone(name))}
     >
       {name}
     </Badge>
@@ -24,7 +24,7 @@ export function PriorityBadge({ priority }: { priority: Priority | null }) {
     <Badge
       variant="outline"
       className={cn(
-        'rounded-full px-2.5 py-0.5 font-medium',
+        'px-2.5 py-0.5 font-medium',
         priorityTone(priority),
       )}
     >
@@ -37,7 +37,7 @@ export function OverdueBadge() {
   return (
     <Badge
       variant="outline"
-      className="gap-1 rounded-full border-red-200 bg-red-50 px-2 py-0.5 font-medium text-red-700"
+      className="gap-1 border-red-200 bg-red-50 px-2 py-0.5 font-medium text-red-700"
     >
       <Clock3 className="size-3" aria-hidden="true" />
       Overdue

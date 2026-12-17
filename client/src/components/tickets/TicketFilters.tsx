@@ -20,7 +20,7 @@ interface TicketFiltersProps {
   onChange: (next: Filters) => void
   statuses: Status[]
   categories?: Category[]
-  assigneeOptions?: Array<{ value: string; label: string }>
+  assigneeOptions?: Array<{ value: number; label: string }>
   showCategory?: boolean
   showAssignee?: boolean
   showSearch?: boolean
@@ -39,15 +39,15 @@ export function TicketFilters({
   showSearch = false,
 }: TicketFiltersProps) {
   const hasFilters = Boolean(
-    value.statusId ||
+    value.statusId !== undefined ||
       value.priority ||
-      value.categoryId ||
-      value.assignee ||
+      value.categoryId !== undefined ||
+      value.assigneeId !== undefined ||
       value.search,
   )
 
   const clear = () => onChange({})
-
+  
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -55,7 +55,7 @@ export function TicketFilters({
 
     onChange({ ...value, search: search || undefined })
   }
-
+console.log(assigneeOptions)
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -87,11 +87,11 @@ export function TicketFilters({
         ) : null}
 
         <Select
-          value={value.statusId ?? ANY}
+          value={value.statusId !== undefined ? String(value.statusId) : ANY}
           onValueChange={(next) =>
             onChange({
               ...value,
-              statusId: next === ANY ? undefined : next,
+              statusId: next === ANY ? undefined : Number(next),
             })
           }
         >
@@ -104,7 +104,7 @@ export function TicketFilters({
           <SelectContent>
             <SelectItem value={ANY}>Any status</SelectItem>
             {statuses.map((status) => (
-              <SelectItem key={status.id} value={status.id}>
+              <SelectItem key={status.id} value={String(status.id)}>
                 {status.name}
               </SelectItem>
             ))}
@@ -131,19 +131,21 @@ export function TicketFilters({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ANY}>Any priority</SelectItem>
-            <SelectItem value="high">High</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="low">Low</SelectItem>
+            <SelectItem value="HIGH">High</SelectItem>
+            <SelectItem value="MEDIUM">Medium</SelectItem>
+            <SelectItem value="LOW">Low</SelectItem>
           </SelectContent>
         </Select>
 
         {showCategory && categories ? (
           <Select
-            value={value.categoryId ?? ANY}
+            value={
+              value.categoryId !== undefined ? String(value.categoryId) : ANY
+            }
             onValueChange={(next) =>
               onChange({
                 ...value,
-                categoryId: next === ANY ? undefined : next,
+                categoryId: next === ANY ? undefined : Number(next),
               })
             }
           >
@@ -156,7 +158,7 @@ export function TicketFilters({
             <SelectContent>
               <SelectItem value={ANY}>Any category</SelectItem>
               {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
+                <SelectItem key={category.id} value={String(category.id)}>
                   {category.name}
                 </SelectItem>
               ))}
@@ -166,11 +168,13 @@ export function TicketFilters({
 
         {showAssignee && assigneeOptions ? (
           <Select
-            value={value.assignee ?? ANY}
+            value={
+              value.assigneeId !== undefined ? String(value.assigneeId) : ANY
+            }
             onValueChange={(next) =>
               onChange({
                 ...value,
-                assignee: next === ANY ? undefined : next,
+                assigneeId: next === ANY ? undefined : Number(next),
               })
             }
           >
@@ -183,7 +187,7 @@ export function TicketFilters({
             <SelectContent>
               <SelectItem value={ANY}>Any assignee</SelectItem>
               {assigneeOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
+                <SelectItem key={option.value} value={String(option.value)}>
                   {option.label}
                 </SelectItem>
               ))}

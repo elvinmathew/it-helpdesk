@@ -1,7 +1,7 @@
-export type Role = 'employee' | 'agent' | 'admin'
+export type Role = 'EMPLOYEE' | 'AGENT' | 'ADMIN'
 
 export interface User {
-  id: string
+  id: number
   name: string
   email: string
   role: Role
@@ -38,76 +38,70 @@ export class ApiError extends Error {
   }
 }
 
-export type Priority = 'low' | 'medium' | 'high'
+export type Priority = 'LOW' | 'MEDIUM' | 'HIGH'
 
 export interface Status {
-  id: string
+  id: number
   name: string
   active: boolean
 }
 
 export interface Category {
-  id: string
+  id: number
   name: string
   active: boolean
 }
 
+
 export interface Ticket {
-  id: string
+  id: number
   title: string
   description: string
-  categoryId: string
+  categoryId: number
   categoryName: string
-  priority: Priority | null
-  statusId: string
+  statusId: number
   statusName: string
-  createdBy: string
+  priority: Priority | null
+  createdById: number
   createdByName: string
-  assignedTo: string | null
+  assignedToId: number | null
   assignedToName: string | null
   createdAt: string
   updatedAt: string
-  overdue: boolean
 }
 
-export interface Comment {
-  id: string
-  ticketId: string
-  authorId: string
+export interface TicketComment {
+  id: number
   authorName: string
+  authorRole: Role
   message: string
   createdAt: string
 }
 
-export interface StatusChange {
-  id: string
-  ticketId: string
-  fromStatusId: string | null
-  fromStatusName: string | null
-  toStatusId: string
-  toStatusName: string
+export interface TicketHistory {
+  id: number
+  fromStatus: string | null
+  toStatus: string
   changedBy: string
-  changedByName: string
   changedAt: string
 }
 
 export interface TicketDetail extends Ticket {
-  comments: Comment[]
-  history: StatusChange[]
+  comments: TicketComment[]
+  history: TicketHistory[]
 }
 
 export interface CreateTicketInput {
   title: string
   description: string
-  categoryId: string
+  categoryId: number
 }
 
 export interface TicketFilters {
-  statusId?: string
+  statusId?: number
   priority?: Priority
-  categoryId?: string
-  /** 'unassigned' matches tickets without an assignee. */
-  assignee?: string
+  categoryId?: number
+  assigneeId?: number
   search?: string
 }
 
@@ -122,13 +116,13 @@ export interface AgentDashboard {
 }
 
 export interface StatusCount {
-  statusId: string
+  statusId: number
   statusName: string
   count: number
 }
 
 export interface CategoryCount {
-  categoryId: string
+  categoryId: number
   categoryName: string
   count: number
 }
@@ -139,7 +133,7 @@ export interface PriorityCount {
 }
 
 export interface AgentCount {
-  agentId: string
+  agentId: number
   agentName: string
   count: number
 }

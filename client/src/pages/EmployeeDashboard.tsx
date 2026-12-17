@@ -1,7 +1,6 @@
 import { CircleCheckBig, Plus, Ticket as TicketIcon } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { catalogApi } from '../api/catalog'
-import { dashboardApi } from '../api/dashboard'
 import { ticketsApi } from '../api/tickets'
 import type { Priority, TicketFilters as Filters } from '../api/types'
 import { AppShell } from '../components/layout/AppShell'
@@ -12,12 +11,26 @@ import { TicketTable } from '../components/tickets/TicketTable'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FeedbackAlert } from '../components/ui/FeedbackAlert'
+import { buildEmployeeDashboard } from '../lib/dashboard-stats'
+import { filterTickets } from '../lib/ticket-filters'
 import { useAsyncData } from '../lib/use-async-data'
+
+function parseId(value: string | null): number | undefined {
+  if (!value) return undefined
+  const id = Number(value)
+  return Number.isInteger(id) && id > 0 ? id : undefined
+}
+
+function parsePriority(value: string | null): Priority | undefined {
+  return value === 'LOW' || value === 'MEDIUM' || value === 'HIGH'
+    ? value
+    : undefined
+}
 
 function readFilters(params: URLSearchParams): Filters {
   return {
-    statusId: params.get('status') ?? undefined,
-    priority: (params.get('priority') as Priority | null) ?? undefined,
+    statusId: parseId(params.get('status')),
+    priority: parsePriority(params.get('priority')),
     search: params.get('q') ?? undefined,
   }
 }
@@ -25,7 +38,9 @@ function readFilters(params: URLSearchParams): Filters {
 function writeFilters(filters: Filters): URLSearchParams {
   const params = new URLSearchParams()
 
-  if (filters.statusId) params.set('status', filters.statusId)
+  if (filters.statusId !== undefined) {
+    params.set('status', String(filters.statusId))
+  }
   if (filters.priority) params.set('priority', filters.priority)
   if (filters.search) params.set('q', filters.search)
 
@@ -36,22 +51,25 @@ export function EmployeeDashboard() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = readFilters(searchParams)
 
-  const dashboard = useAsyncData(() => dashboardApi.employee(), 'employee')
   const catalog = useAsyncData(
     () => catalogApi.statuses(),
     'employee-statuses',
   )
-  const tickets = useAsyncData(
-    () => ticketsApi.list(filters),
-    JSON.stringify(filters),
-  )
+  const tickets = useAsyncData(() => ticketsApi.list(), 'employee-tickets')
+
+  const allTickets = tickets.data ?? []
+  const dashboard = buildEmployeeDashboard(allTickets)
+  const visibleTickets = filterTickets(allTickets, filters)
+  const statsLoading = tickets.loading && !tickets.data
 
   const applyFilters = (next: Filters) => {
     setSearchParams(writeFilters(next), { replace: true })
   }
 
   const statuses = catalog.data ?? []
-  const hasFilters = Boolean(filters.statusId || filters.priority || filters.search)
+  const hasFilters = Boolean(
+    filters.statusId !== undefined || filters.priority || filters.search,
+  )
 
   return (
     <AppShell>
@@ -76,25 +94,21 @@ export function EmployeeDashboard() {
         </Button>
       </div>
 
-      {dashboard.error ? (
-        <FeedbackAlert className="mt-6">{dashboard.error}</FeedbackAlert>
-      ) : null}
-
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <StatCard
           label="My open tickets"
-          value={dashboard.data?.openCount ?? 0}
+          value={dashboard.openCount}
           hint="Not resolved or closed"
           icon={TicketIcon}
-          loading={dashboard.loading}
+          loading={statsLoading}
         />
         <StatCard
           label="My resolved tickets"
-          value={dashboard.data?.resolvedCount ?? 0}
+          value={dashboard.resolvedCount}
           hint="Marked as resolved"
           icon={CircleCheckBig}
           tone="emerald"
-          loading={dashboard.loading}
+          loading={statsLoading}
         />
       </div>
 
@@ -105,8 +119,8 @@ export function EmployeeDashboard() {
           </h2>
           {!tickets.loading && tickets.data ? (
             <p className="text-xs text-slate-500">
-              {tickets.data.length}{' '}
-              {tickets.data.length === 1 ? 'ticket' : 'tickets'}
+              {visibleTickets.length}{' '}
+              {visibleTickets.length === 1 ? 'ticket' : 'tickets'}
             </p>
           ) : null}
         </div>
@@ -141,8 +155,8 @@ export function EmployeeDashboard() {
                 <Skeleton key={row} className="h-16 w-full" />
               ))}
             </div>
-          ) : tickets.data && tickets.data.length > 0 ? (
-            <TicketTable tickets={tickets.data} perspective="employee" />
+          ) : tickets.data && visibleTickets.length > 0 ? (
+            <TicketTable tickets={visibleTickets} perspective="employee" />
           ) : (
             <TicketEmptyState
               title={hasFilters ? 'No matching tickets' : 'No tickets yet'}

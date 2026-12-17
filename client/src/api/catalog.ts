@@ -3,6 +3,8 @@ import { mockListCategories, mockListStatuses } from './mock/tickets'
 import type { Category, Status } from './types'
 
 /**
+ * Catalog contract (Spring Boot):
+ *
  *   GET /statuses   -> Status[]
  *   GET /categories -> Category[]
  */

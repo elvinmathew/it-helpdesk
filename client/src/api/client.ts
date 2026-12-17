@@ -53,7 +53,16 @@ export async function request<T>(
     )
   }
 
-  const data = await JSON.parse(await response.text().catch(() => '{}')).catch(() => ({}))
+  const text = await response.text().catch(() => '')
+  let data: unknown = {}
+
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = {}
+    }
+  }
 
   if (!response.ok) {
     throw toApiError(response.status, data)

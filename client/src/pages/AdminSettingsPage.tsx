@@ -40,9 +40,9 @@ import { errorMessage } from '../lib/errors'
 import { useAsyncData } from '../lib/use-async-data'
 
 const ROLE_LABELS: Record<Role, string> = {
-  employee: 'Employee',
-  agent: 'Agent',
-  admin: 'Admin',
+  EMPLOYEE: 'Employee',
+  AGENT: 'Agent',
+  ADMIN: 'Admin',
 }
 
 type Tab = 'users' | 'statuses' | 'categories' | 'automation'
@@ -280,15 +280,15 @@ function UsersCard({
   onActiveChange,
 }: {
   users: User[]
-  currentUserId?: string
+  currentUserId?: number
   busy: string | null
   onRoleChange: (user: User, role: Role) => void
   onActiveChange: (user: User, active: boolean) => void
 }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+        <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 h-full">
           <UserCog className="size-4 text-slate-500" aria-hidden="true" />
           Users
         </CardTitle>
@@ -351,8 +351,8 @@ function UsersCard({
                       variant="outline"
                       className={
                         user.active
-                          ? 'rounded-full border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'rounded-full border-slate-200 bg-slate-100 text-slate-600'
+                          ? 'rounded-md border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'rounded-md border-slate-200 bg-slate-100 text-slate-600'
                       }
                     >
                       {user.active ? 'Active' : 'Inactive'}
@@ -412,8 +412,8 @@ function TaxonomyCard({
 }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
-        <CardTitle className="text-sm font-semibold text-slate-900">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+        <CardTitle className="text-lg font-semibold text-slate-900 h-full">
           {title}
         </CardTitle>
         <p className="text-sm text-slate-600">{description}</p>
@@ -469,8 +469,8 @@ function TaxonomyCard({
                   variant="outline"
                   className={
                     item.active
-                      ? 'rounded-full border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'rounded-full border-slate-200 bg-slate-100 text-slate-600'
+                      ? 'rounded-md border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'rounded-md border-slate-200 bg-slate-100 text-slate-600'
                   }
                 >
                   {item.active ? 'Active' : 'Inactive'}
@@ -505,8 +505,8 @@ function AutomationCard({
 
   return (
     <Card className="max-w-xl gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+        <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 h-full">
           <Timer className="size-4 text-slate-500" aria-hidden="true" />
           Overdue rule
         </CardTitle>

@@ -1,12 +1,25 @@
-import type { Priority } from '../api/types'
+import type { Priority, Ticket } from '../api/types'
 
 export const PRIORITY_LABELS: Record<Priority, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
 }
 
-export const PRIORITIES: Priority[] = ['low', 'medium', 'high']
+export const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH']
+
+// Matches the seeded AutoRule: an Open, unassigned ticket becomes overdue
+// after 24 hours. The backend does not return an `overdue` flag, so the badge
+// is derived for display only.
+const OVERDUE_AFTER_MS = 24 * 60 * 60 * 1000
+
+export function isOverdue(ticket: Ticket): boolean {
+  if (ticket.assignedToId !== null || ticket.statusName.toLowerCase() !== 'open') {
+    return false
+  }
+
+  return Date.now() - new Date(ticket.createdAt).getTime() > OVERDUE_AFTER_MS
+}
 
 const STATUS_TONES: Record<string, string> = {
   open: 'border-brand-200 bg-brand-50 text-brand-700',
@@ -34,9 +47,9 @@ export function statusDot(name: string): string {
 }
 
 const PRIORITY_TONES: Record<Priority, string> = {
-  low: 'border-slate-200 bg-slate-50 text-slate-600',
-  medium: 'border-amber-200 bg-amber-50 text-amber-700',
-  high: 'border-red-200 bg-red-50 text-red-700',
+  LOW: 'border-slate-200 bg-slate-50 text-slate-600',
+  MEDIUM: 'border-amber-200 bg-amber-50 text-amber-700',
+  HIGH: 'border-red-200 bg-red-50 text-red-700',
 }
 
 export function priorityTone(priority: Priority): string {

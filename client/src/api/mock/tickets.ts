@@ -1,6 +1,5 @@
 import type {
   Category,
-  Comment,
   CreateTicketInput,
   Priority,
   Status,
@@ -17,7 +16,7 @@ import {
   currentUser,
   getCategories,
   getStatuses,
-  getTicketDetail,
+  getTicketDetailResponse,
   listTickets,
   requireRole,
 } from './db'
@@ -35,10 +34,9 @@ export async function mockListTickets(
   return listTickets(currentUser(), filters)
 }
 
-export async function mockGetTicket(ticketId: string): Promise<TicketDetail> {
+export async function mockGetTicket(ticketId: number): Promise<TicketDetail> {
   await wait()
-  const { ticket, comments, history } = getTicketDetail(ticketId, currentUser())
-  return { ...ticket, comments, history }
+  return getTicketDetailResponse(ticketId, currentUser())
 }
 
 export async function mockCreateTicket(
@@ -46,50 +44,49 @@ export async function mockCreateTicket(
 ): Promise<Ticket> {
   await wait()
   const user = currentUser()
-  requireRole(user, ['employee'])
   return createTicketRecord(input, user)
 }
 
 export async function mockSetStatus(
-  ticketId: string,
-  statusId: string,
+  ticketId: number,
+  statusId: number,
 ): Promise<Ticket> {
   await wait()
   const user = currentUser()
-  requireRole(user, ['agent', 'admin'])
+  requireRole(user, ['AGENT', 'ADMIN'])
   return changeStatusRecord(ticketId, statusId, user)
 }
 
 export async function mockAssignTicket(
-  ticketId: string,
-  assigneeId: string | null,
+  ticketId: number,
+  assigneeId: number,
 ): Promise<Ticket> {
   await wait()
   const user = currentUser()
-  requireRole(user, ['agent', 'admin'])
+  requireRole(user, ['AGENT', 'ADMIN'])
   return assignTicketRecord(ticketId, assigneeId)
 }
 
 export async function mockSetPriority(
-  ticketId: string,
-  priority: Priority | null,
+  ticketId: number,
+  priority: Priority,
 ): Promise<Ticket> {
   await wait()
   const user = currentUser()
-  requireRole(user, ['agent', 'admin'])
+  requireRole(user, ['AGENT', 'ADMIN'])
   return changePriorityRecord(ticketId, priority)
 }
 
 export async function mockAddComment(
-  ticketId: string,
+  ticketId: number,
   message: string,
-): Promise<Comment> {
+): Promise<TicketDetail> {
   await wait()
   const user = currentUser()
 
   // Reuses the detail lookup so employees cannot comment on other people's
   // tickets (it throws a 404 in that case).
-  getTicketDetail(ticketId, user)
+  getTicketDetailResponse(ticketId, user)
 
   return addCommentRecord(ticketId, message, user)
 }
@@ -104,4 +101,3 @@ export async function mockListCategories(activeOnly = false): Promise<Category[]
   const categories = getCategories()
   return activeOnly ? categories.filter((category) => category.active) : categories
 }
-

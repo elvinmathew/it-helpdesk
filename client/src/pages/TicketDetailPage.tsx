@@ -35,19 +35,19 @@ import { errorMessage } from '../lib/errors'
 import {
   formatDateTime,
   initials,
+  isOverdue,
   PRIORITY_LABELS,
   relativeTime,
 } from '../lib/ticket-meta'
 import { useAsyncData } from '../lib/use-async-data'
-
-const NO_PRIORITY = 'none'
 
 interface DetailLocationState {
   notice?: string
 }
 
 export function TicketDetailPage() {
-  const { ticketId = '' } = useParams()
+  const { ticketId: rawTicketId = '' } = useParams()
+  const ticketId = Number(rawTicketId)
   const { user } = useAuth()
   const location = useLocation()
   const notice = (location.state as DetailLocationState | null)?.notice
@@ -57,13 +57,13 @@ export function TicketDetailPage() {
   const [submittingComment, setSubmittingComment] = useState(false)
   const [pending, setPending] = useState(false)
 
-  const detail = useAsyncData(() => ticketsApi.get(ticketId), ticketId)
+  const detail = useAsyncData(() => ticketsApi.get(ticketId), rawTicketId)
   const catalog = useAsyncData(() => catalogApi.statuses(), 'detail-statuses')
 
-  const canManage = user?.role === 'agent' || user?.role === 'admin'
-  const backTo = user?.role === 'employee' ? '/employee' : '/agent'
+  const canManage = user?.role === 'AGENT' || user?.role === 'ADMIN'
+  const backTo = user?.role === 'EMPLOYEE' ? '/employee' : '/alltickets'
   const backLabel =
-    user?.role === 'employee' ? 'Back to my tickets' : 'Back to queue'
+    user?.role === 'EMPLOYEE' ? 'Back to my tickets' : 'Back to queue'
 
   const ticket = detail.data
 
@@ -81,7 +81,8 @@ export function TicketDetailPage() {
     }
   }
 
-  const handleStatus = (statusId: string) => {
+  const handleStatus = (value: string) => {
+    const statusId = Number(value)
     const status = catalog.data?.find((item) => item.id === statusId)
     void run(
       () => ticketsApi.setStatus(ticketId, statusId),
@@ -90,22 +91,19 @@ export function TicketDetailPage() {
   }
 
   const handlePriority = (value: string) => {
-    const priority = value === NO_PRIORITY ? null : (value as Priority)
+    const priority = value as Priority
     void run(
       () => ticketsApi.setPriority(ticketId, priority),
-      priority
-        ? `Priority set to ${PRIORITY_LABELS[priority]}`
-        : 'Priority cleared',
+      `Priority set to ${PRIORITY_LABELS[priority]}`,
     )
   }
 
   const handleAssign = () => {
-    if (!user || !ticket) return
-    const isMine = ticket.assignedTo === user.id
+    if (!user || !ticket || ticket.assignedToId === user.id) return
 
     void run(
-      () => ticketsApi.assign(ticket.id, isMine ? null : user.id),
-      isMine ? 'Ticket unassigned' : 'Ticket assigned to you',
+      () => ticketsApi.assign(ticket.id, user.id),
+      'Ticket assigned to you',
     )
   }
 
@@ -168,7 +166,7 @@ export function TicketDetailPage() {
           ) : null}
 
           <div className="mt-4">
-            <p className="font-mono text-xs text-slate-500">{ticket.id}</p>
+            <p className="font-mono text-xs text-slate-500">#{ticket.id}</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
               {ticket.title}
             </h1>
@@ -176,7 +174,7 @@ export function TicketDetailPage() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <StatusBadge name={ticket.statusName} />
               <PriorityBadge priority={ticket.priority} />
-              {ticket.overdue ? <OverdueBadge /> : null}
+              {isOverdue(ticket) ? <OverdueBadge /> : null}
               <span className="text-xs text-slate-500">
                 Updated {relativeTime(ticket.updatedAt)}
               </span>
@@ -186,8 +184,8 @@ export function TicketDetailPage() {
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="space-y-6">
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="border-b border-slate-200 px-5 py-4">
-                  <CardTitle className="text-sm font-semibold text-slate-900">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+                  <CardTitle className="text-lg font-semibold text-slate-900 h-full">
                     Description
                   </CardTitle>
                 </CardHeader>
@@ -199,8 +197,8 @@ export function TicketDetailPage() {
               </Card>
 
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="border-b border-slate-200 px-5 py-4">
-                  <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+                  <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 h-full">
                     <MessageSquare
                       className="size-4 text-slate-500"
                       aria-hidden="true"
@@ -285,8 +283,8 @@ export function TicketDetailPage() {
               </Card>
 
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="border-b border-slate-200 px-5 py-4">
-                  <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+                  <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 h-full">
                     <Clock3
                       className="size-4 text-slate-500"
                       aria-hidden="true"
@@ -308,12 +306,12 @@ export function TicketDetailPage() {
                             aria-hidden="true"
                           />
                           <p className="text-sm text-slate-800">
-                            {entry.fromStatusName
-                              ? `${entry.fromStatusName} → ${entry.toStatusName}`
-                              : `Moved to ${entry.toStatusName}`}
+                            {entry.fromStatus
+                              ? `${entry.fromStatus} → ${entry.toStatus}`
+                              : `Moved to ${entry.toStatus}`}
                           </p>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            {entry.changedByName} ·{' '}
+                            {entry.changedBy} ·{' '}
                             {formatDateTime(entry.changedAt)}
                           </p>
                         </li>
@@ -326,8 +324,8 @@ export function TicketDetailPage() {
 
             <div className="space-y-6">
               <Card className="gap-0 py-0 shadow-none">
-                <CardHeader className="border-b border-slate-200 px-5 py-4">
-                  <CardTitle className="text-sm font-semibold text-slate-900">
+                <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+                  <CardTitle className="text-lg font-semibold text-slate-900 h-full">
                     Details
                   </CardTitle>
                 </CardHeader>
@@ -350,8 +348,8 @@ export function TicketDetailPage() {
                   </DetailRow>
                   <DetailRow label="Assignee">
                     <span className="text-slate-700">
-                      {ticket.assignedTo
-                        ? ticket.assignedTo === user?.id
+                      {ticket.assignedToId !== null
+                        ? ticket.assignedToId === user?.id
                           ? 'You'
                           : ticket.assignedToName
                         : 'Unassigned'}
@@ -372,8 +370,8 @@ export function TicketDetailPage() {
 
               {canManage ? (
                 <Card className="gap-0 py-0 shadow-none">
-                  <CardHeader className="border-b border-slate-200 px-5 py-4">
-                    <CardTitle className="text-sm font-semibold text-slate-900">
+                  <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+                    <CardTitle className="text-lg font-semibold text-slate-900 h-full">
                       Actions
                     </CardTitle>
                   </CardHeader>
@@ -381,7 +379,7 @@ export function TicketDetailPage() {
                     <div>
                       <Label className="text-slate-700">Status</Label>
                       <Select
-                        value={ticket.statusId}
+                        value={String(ticket.statusId)}
                         onValueChange={handleStatus}
                         disabled={pending}
                       >
@@ -392,7 +390,10 @@ export function TicketDetailPage() {
                           {(catalog.data ?? [])
                             .filter((status) => status.active)
                             .map((status) => (
-                              <SelectItem key={status.id} value={status.id}>
+                              <SelectItem
+                                key={status.id}
+                                value={String(status.id)}
+                              >
                                 {status.name}
                               </SelectItem>
                             ))}
@@ -403,40 +404,41 @@ export function TicketDetailPage() {
                     <div>
                       <Label className="text-slate-700">Priority</Label>
                       <Select
-                        value={ticket.priority ?? NO_PRIORITY}
+                        value={ticket.priority ?? undefined}
                         onValueChange={handlePriority}
                         disabled={pending}
                       >
                         <SelectTrigger className="mt-1.5 h-9 w-full border-slate-300 bg-white">
-                          <SelectValue />
+                          <SelectValue placeholder="No priority" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={NO_PRIORITY}>
-                            No priority
-                          </SelectItem>
-                          <SelectItem value="high">High</SelectItem>
-                          <SelectItem value="medium">Medium</SelectItem>
-                          <SelectItem value="low">Low</SelectItem>
+                          <SelectItem value="HIGH">High</SelectItem>
+                          <SelectItem value="MEDIUM">Medium</SelectItem>
+                          <SelectItem value="LOW">Low</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
 
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={handleAssign}
-                      disabled={pending}
-                    >
-                      {pending ? (
-                        <LoaderCircle
-                          className="size-4 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                      {ticket.assignedTo === user?.id
-                        ? 'Unassign me'
-                        : 'Assign to me'}
-                    </Button>
+                    {ticket.assignedToId === user?.id ? (
+                      <p className="text-xs text-slate-500">
+                        This ticket is assigned to you.
+                      </p>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={handleAssign}
+                        disabled={pending}
+                      >
+                        {pending ? (
+                          <LoaderCircle
+                            className="size-4 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        Assign to me
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               ) : (

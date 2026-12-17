@@ -19,17 +19,18 @@ import type {
 } from './types'
 
 /**
- * Admin contract:
+ * Admin contract (Spring Boot):
  *
- *   GET   /admin/users                 -> User[]
- *   PATCH /admin/users/{id}/role       -> User
- *   PATCH /admin/users/{id}/active     -> User
- *   POST  /admin/statuses              -> Status
- *   PATCH /admin/statuses/{id}         -> Status
- *   POST  /admin/categories            -> Category
- *   PATCH /admin/categories/{id}       -> Category
- *   GET   /admin/settings              -> HelpdeskSettings
- *   PUT   /admin/settings              -> HelpdeskSettings
+ *   GET   /admin/users                     -> User[]
+ *   PATCH /admin/users/{id}/role           -> User          ({ role })
+ *   PATCH /admin/users/{id}/active         -> User          ({ active })
+ *   POST  /admin/statuses                  -> Status (201)  ({ name })
+ *   PATCH /admin/statuses/{id}             -> Status        ({ active?, name? })
+ *   POST  /admin/categories                -> Category (201)({ name })
+ *   PATCH /admin/categories/{id}           -> Category      ({ active?, name? })
+ *
+ * Automation settings still fall back to the mock; the backend exposes rules
+ * under /rules with a different shape.
  */
 export const adminApi = {
   users(): Promise<User[]> {
@@ -40,7 +41,7 @@ export const adminApi = {
     return request<User[]>('/admin/users')
   },
 
-  setUserRole(userId: string, role: Role): Promise<User> {
+  setUserRole(userId: number, role: Role): Promise<User> {
     if (USE_MOCK) {
       return mockSetUserRole(userId, role)
     }
@@ -51,7 +52,7 @@ export const adminApi = {
     })
   },
 
-  setUserActive(userId: string, active: boolean): Promise<User> {
+  setUserActive(userId: number, active: boolean): Promise<User> {
     if (USE_MOCK) {
       return mockSetUserActive(userId, active)
     }
@@ -73,7 +74,7 @@ export const adminApi = {
     })
   },
 
-  setStatusActive(statusId: string, active: boolean): Promise<Status> {
+  setStatusActive(statusId: number, active: boolean): Promise<Status> {
     if (USE_MOCK) {
       return mockSetStatusActive(statusId, active)
     }
@@ -95,7 +96,7 @@ export const adminApi = {
     })
   },
 
-  setCategoryActive(categoryId: string, active: boolean): Promise<Category> {
+  setCategoryActive(categoryId: number, active: boolean): Promise<Category> {
     if (USE_MOCK) {
       return mockSetCategoryActive(categoryId, active)
     }
@@ -107,21 +108,10 @@ export const adminApi = {
   },
 
   settings(): Promise<HelpdeskSettings> {
-    if (USE_MOCK) {
-      return mockGetSettings()
-    }
-
-    return request<HelpdeskSettings>('/admin/settings')
+    return mockGetSettings()
   },
 
   saveSettings(input: HelpdeskSettings): Promise<HelpdeskSettings> {
-    if (USE_MOCK) {
-      return mockSaveSettings(input)
-    }
-
-    return request<HelpdeskSettings>('/admin/settings', {
-      method: 'PUT',
-      body: input,
-    })
+    return mockSaveSettings(input)
   },
 }

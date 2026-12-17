@@ -1,22 +1,23 @@
 import {
   ApiError,
   type Category,
-  type Comment,
   type HelpdeskSettings,
   type Priority,
   type Role,
   type Status,
-  type StatusChange,
   type Ticket,
+  type TicketComment,
+  type TicketDetail,
   type TicketFilters,
+  type TicketHistory,
   type User,
 } from '../types'
 import { readSession } from '../../auth/session'
-import { readUsers } from './storage'
+import { readUsers, resetUsers, type StoredUser } from './storage'
 
 const PREFIX = 'it-helpdesk.mock'
 const VERSION_KEY = `${PREFIX}.data-version`
-const DATA_VERSION = '1'
+const DATA_VERSION = '2'
 
 const TICKETS_KEY = `${PREFIX}.tickets`
 const COMMENTS_KEY = `${PREFIX}.comments`
@@ -28,61 +29,86 @@ const SETTINGS_KEY = `${PREFIX}.settings`
 const HOUR = 60 * 60 * 1000
 const DEFAULT_OVERDUE_HOURS = 24
 
-export const OPEN_STATUS_ID = 'status-open'
+/* -------------------------------------------------------------------------- */
+/*                        Seeded catalogs (backend IDs)                       */
+/* -------------------------------------------------------------------------- */
 
+export const OPEN_STATUS_ID = 1
+
+const STATUS_IDS = {
+  OPEN: 1,
+  IN_PROGRESS: 2,
+  RESOLVED: 3,
+  CLOSED: 4,
+} as const
+
+const CATEGORY_IDS = {
+  HARDWARE: 1,
+  SOFTWARE: 2,
+  NETWORK: 3,
+  VPN: 4,
+  EMAIL: 5,
+  ACCOUNT: 6,
+  PRINTER: 7,
+  SECURITY: 8,
+  NEW_REQUEST: 9,
+  OTHER: 10,
+} as const
+
+// IDs and order mirror DataSeeder, so mixed mode (real tickets + mock catalog)
+// resolves names consistently on a freshly seeded backend database.
 const SEED_STATUSES: Status[] = [
-  { id: OPEN_STATUS_ID, name: 'Open', active: true },
-  { id: 'status-in-progress', name: 'In progress', active: true },
-  { id: 'status-resolved', name: 'Resolved', active: true },
-  { id: 'status-closed', name: 'Closed', active: true },
+  { id: STATUS_IDS.OPEN, name: 'Open', active: true },
+  { id: STATUS_IDS.IN_PROGRESS, name: 'In progress', active: true },
+  { id: STATUS_IDS.RESOLVED, name: 'Resolved', active: true },
+  { id: STATUS_IDS.CLOSED, name: 'Closed', active: true },
 ]
 
 const CATEGORY_NAMES = [
-  'Hardware',
-  'Software',
-  'Network',
-  'VPN / Remote Access',
-  'Email and Collaboration',
-  'Account and Access',
-  'Printer and Scanner',
-  'Security',
-  'New Request',
-  'Other',
+  { id: CATEGORY_IDS.HARDWARE, name: 'Hardware' },
+  { id: CATEGORY_IDS.SOFTWARE, name: 'Software' },
+  { id: CATEGORY_IDS.NETWORK, name: 'Network' },
+  { id: CATEGORY_IDS.VPN, name: 'VPN / Remote Access' },
+  { id: CATEGORY_IDS.EMAIL, name: 'Email and Collaboration' },
+  { id: CATEGORY_IDS.ACCOUNT, name: 'Account and Access' },
+  { id: CATEGORY_IDS.PRINTER, name: 'Printer and Scanner' },
+  { id: CATEGORY_IDS.SECURITY, name: 'Security' },
+  { id: CATEGORY_IDS.NEW_REQUEST, name: 'New Request' },
+  { id: CATEGORY_IDS.OTHER, name: 'Other' },
 ]
 
-const SEED_CATEGORIES: Category[] = CATEGORY_NAMES.map((name) => ({
-  id: `category-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`,
-  name,
+const SEED_CATEGORIES: Category[] = CATEGORY_NAMES.map((category) => ({
+  ...category,
   active: true,
 }))
 
 export interface StoredTicket {
-  id: string
+  id: number
   title: string
   description: string
-  categoryId: string
+  categoryId: number
   priority: Priority | null
-  statusId: string
-  createdBy: string
-  assignedTo: string | null
+  statusId: number
+  createdById: number
+  assignedToId: number | null
   createdAt: string
   updatedAt: string
 }
 
 export interface StoredComment {
-  id: string
-  ticketId: string
-  authorId: string
+  id: number
+  ticketId: number
+  authorId: number
   message: string
   createdAt: string
 }
 
 export interface StoredHistory {
-  id: string
-  ticketId: string
-  fromStatusId: string | null
-  toStatusId: string
-  changedBy: string
+  id: number
+  ticketId: number
+  fromStatusId: number | null
+  toStatusId: number
+  changedBy: number
   changedAt: string
 }
 
@@ -96,21 +122,17 @@ interface MockData {
 }
 
 /* -------------------------------------------------------------------------- */
-/*                                Seed data                                   */
+/*                                  Seed data                                 */
 /* -------------------------------------------------------------------------- */
 
 interface SeedTicket {
   title: string
   description: string
-  categoryId: string
+  categoryId: number
   priority: Priority | null
-  statusId: string
-  assignedTo: 'agent' | 'admin' | null
+  statusId: number
+  assignedTo: 'AGENT' | 'ADMIN' | null
   createdHoursAgo: number
-}
-
-function categoryId(slug: string): string {
-  return `category-${slug}`
 }
 
 const SEED_TICKETS: SeedTicket[] = [
@@ -118,9 +140,9 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'Laptop will not power on',
     description:
       'My work laptop shows no lights and does not start, even with the charger connected. I have an important client review tomorrow morning.',
-    categoryId: categoryId('hardware'),
-    priority: 'high',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.HARDWARE,
+    priority: 'HIGH',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 30,
   },
@@ -128,9 +150,9 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'VPN disconnects every few minutes',
     description:
       'The VPN drops roughly every ten minutes when I work from home. Reconnecting works for a short while, then it drops again.',
-    categoryId: categoryId('vpn-remote-access'),
-    priority: 'high',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.VPN,
+    priority: 'HIGH',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 26,
   },
@@ -138,9 +160,9 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'Outlook calendar is not syncing',
     description:
       'Events created on my phone are not appearing in Outlook on the desktop. The last sync appears to be from two days ago.',
-    categoryId: categoryId('email-and-collaboration'),
-    priority: 'medium',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.EMAIL,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 8,
   },
@@ -148,9 +170,9 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'Request a second monitor for design work',
     description:
       'I mostly work with wide design files and would like a second 27-inch monitor to speed up reviews.',
-    categoryId: categoryId('new-request'),
-    priority: 'low',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.NEW_REQUEST,
+    priority: 'LOW',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 20,
   },
@@ -158,139 +180,139 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'Printer on the third floor keeps jamming',
     description:
       'Paper jams every few pages on the shared printer near the kitchen. The display shows a paper jam message even after clearing it.',
-    categoryId: categoryId('printer-and-scanner'),
-    priority: 'medium',
-    statusId: 'status-open',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.PRINTER,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.OPEN,
+    assignedTo: 'AGENT',
     createdHoursAgo: 22,
   },
   {
     title: 'Wi-Fi drops in meeting room 2',
     description:
       'The connection drops during video calls in meeting room 2. Other rooms seem fine, so it may be the access point.',
-    categoryId: categoryId('network'),
-    priority: 'high',
-    statusId: 'status-in-progress',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.NETWORK,
+    priority: 'HIGH',
+    statusId: STATUS_IDS.IN_PROGRESS,
+    assignedTo: 'AGENT',
     createdHoursAgo: 40,
   },
   {
     title: 'Excel crashes when opening a shared file',
     description:
       'The quarterly forecast file crashes Excel on open. Other spreadsheets work, and the file opens fine for my colleague.',
-    categoryId: categoryId('software'),
-    priority: 'medium',
-    statusId: 'status-in-progress',
-    assignedTo: 'admin',
+    categoryId: CATEGORY_IDS.SOFTWARE,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.IN_PROGRESS,
+    assignedTo: 'ADMIN',
     createdHoursAgo: 18,
   },
   {
     title: 'Need admin rights for the design tool',
     description:
       'The design application needs to install an update, but it asks for administrator credentials.',
-    categoryId: categoryId('account-and-access'),
-    priority: 'low',
-    statusId: 'status-in-progress',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.ACCOUNT,
+    priority: 'LOW',
+    statusId: STATUS_IDS.IN_PROGRESS,
+    assignedTo: 'AGENT',
     createdHoursAgo: 15,
   },
   {
     title: 'Teams audio is not working on calls',
     description:
       'I can hear others but nobody can hear me. The microphone works in other applications.',
-    categoryId: categoryId('email-and-collaboration'),
-    priority: 'medium',
-    statusId: 'status-in-progress',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.EMAIL,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.IN_PROGRESS,
+    assignedTo: 'AGENT',
     createdHoursAgo: 12,
   },
   {
     title: 'Cannot connect to the office VPN from home',
     description:
       'The client shows "authentication failed" after the first step. It worked yesterday from the same network.',
-    categoryId: categoryId('vpn-remote-access'),
-    priority: 'high',
-    statusId: 'status-in-progress',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.VPN,
+    priority: 'HIGH',
+    statusId: STATUS_IDS.IN_PROGRESS,
+    assignedTo: 'AGENT',
     createdHoursAgo: 34,
   },
   {
     title: 'Replace failing keyboard',
     description:
       'Several keys on my keyboard stick or do not register. I have swapped it with a spare for now.',
-    categoryId: categoryId('hardware'),
-    priority: 'low',
-    statusId: 'status-resolved',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.HARDWARE,
+    priority: 'LOW',
+    statusId: STATUS_IDS.RESOLVED,
+    assignedTo: 'AGENT',
     createdHoursAgo: 72,
   },
   {
     title: 'Shared drive access denied',
     description:
       'I cannot open the finance shared drive. The folder appears, but opening it returns an access denied message.',
-    categoryId: categoryId('account-and-access'),
-    priority: 'medium',
-    statusId: 'status-resolved',
-    assignedTo: 'admin',
+    categoryId: CATEGORY_IDS.ACCOUNT,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.RESOLVED,
+    assignedTo: 'ADMIN',
     createdHoursAgo: 96,
   },
   {
     title: 'Slow internet on the fourth floor',
     description:
       'Pages take a long time to load and calls drop on the fourth floor. The ground floor is fine.',
-    categoryId: categoryId('network'),
-    priority: 'medium',
-    statusId: 'status-resolved',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.NETWORK,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.RESOLVED,
+    assignedTo: 'AGENT',
     createdHoursAgo: 120,
   },
   {
     title: 'Request a licence renewal for the PDF editor',
     description:
       'My PDF editor licence expired this morning and I need it for the weekly report pack.',
-    categoryId: categoryId('software'),
-    priority: 'low',
-    statusId: 'status-resolved',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.SOFTWARE,
+    priority: 'LOW',
+    statusId: STATUS_IDS.RESOLVED,
+    assignedTo: 'AGENT',
     createdHoursAgo: 100,
   },
   {
     title: 'Set up a laptop for a new starter',
     description:
       'A new designer starts on Monday and needs a laptop with the standard design software installed.',
-    categoryId: categoryId('new-request'),
-    priority: 'medium',
-    statusId: 'status-closed',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.NEW_REQUEST,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.CLOSED,
+    assignedTo: 'AGENT',
     createdHoursAgo: 200,
   },
   {
     title: 'Badge printer is not printing',
     description:
       'The printer used for visitor badges prints blank cards. It happens with every badge we try.',
-    categoryId: categoryId('printer-and-scanner'),
-    priority: 'low',
-    statusId: 'status-closed',
-    assignedTo: 'agent',
+    categoryId: CATEGORY_IDS.PRINTER,
+    priority: 'LOW',
+    statusId: STATUS_IDS.CLOSED,
+    assignedTo: 'AGENT',
     createdHoursAgo: 180,
   },
   {
     title: 'Report a suspicious phishing email',
     description:
       'I received an email asking me to confirm my password. I did not click anything. Forwarding it for review.',
-    categoryId: categoryId('security'),
-    priority: 'high',
-    statusId: 'status-closed',
-    assignedTo: 'admin',
+    categoryId: CATEGORY_IDS.SECURITY,
+    priority: 'HIGH',
+    statusId: STATUS_IDS.CLOSED,
+    assignedTo: 'ADMIN',
     createdHoursAgo: 240,
   },
   {
     title: 'Second monitor flickers after waking up',
     description:
       'The monitor flickers for a minute or two after the laptop wakes from sleep, then settles.',
-    categoryId: categoryId('hardware'),
-    priority: 'medium',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.HARDWARE,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 5,
   },
@@ -298,9 +320,9 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'Calendar invites are not arriving',
     description:
       'Invites sent from outside the company never arrive in my inbox. Internal invites work fine.',
-    categoryId: categoryId('email-and-collaboration'),
-    priority: 'low',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.EMAIL,
+    priority: 'LOW',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 3,
   },
@@ -308,9 +330,9 @@ const SEED_TICKETS: SeedTicket[] = [
     title: 'New starter access request',
     description:
       'The new project coordinator needs access to the intranet, the shared drive, and the payroll system.',
-    categoryId: categoryId('new-request'),
-    priority: 'medium',
-    statusId: 'status-open',
+    categoryId: CATEGORY_IDS.NEW_REQUEST,
+    priority: 'MEDIUM',
+    statusId: STATUS_IDS.OPEN,
     assignedTo: null,
     createdHoursAgo: 1,
   },
@@ -318,40 +340,40 @@ const SEED_TICKETS: SeedTicket[] = [
 
 const SEED_COMMENTS: Array<{
   index: number
-  author: 'employee' | 'agent'
+  author: 'EMPLOYEE' | 'AGENT'
   message: string
   afterHours: number
 }> = [
   {
     index: 0,
-    author: 'employee',
+    author: 'EMPLOYEE',
     message:
       'Tried a different charger and a different outlet, still no lights. I can drop it at the service desk if that helps.',
     afterHours: 1,
   },
   {
     index: 0,
-    author: 'agent',
+    author: 'AGENT',
     message:
       'Thanks for checking. Please bring it in and we will test the power adapter and motherboard.',
     afterHours: 2,
   },
   {
     index: 5,
-    author: 'agent',
+    author: 'AGENT',
     message:
       'I have ordered a replacement access point for meeting room 2. It should arrive tomorrow.',
     afterHours: 3,
   },
   {
     index: 10,
-    author: 'employee',
+    author: 'EMPLOYEE',
     message: 'The replacement keyboard works perfectly, thank you.',
     afterHours: 3,
   },
   {
     index: 11,
-    author: 'agent',
+    author: 'AGENT',
     message:
       'Access was missing from the finance group. It has been restored and tested.',
     afterHours: 4,
@@ -381,7 +403,7 @@ function isoHoursAgo(hours: number): string {
   return new Date(Date.now() - hours * HOUR).toISOString()
 }
 
-function findUser(users: User[], email: string, role: Role): User {
+function findUser(users: StoredUser[], email: string, role: Role): StoredUser {
   return (
     users.find((user) => user.email === email) ??
     users.find((user) => user.role === role) ??
@@ -390,30 +412,30 @@ function findUser(users: User[], email: string, role: Role): User {
 }
 
 function buildSeed(): MockData {
-  const allUsers = readUsers() as User[]
-  const employee = findUser(allUsers, 'employee@helpdesk.local', 'employee')
-  const agent = findUser(allUsers, 'agent@helpdesk.local', 'agent')
-  const admin = findUser(allUsers, 'admin@helpdesk.local', 'admin')
+  const allUsers = readUsers()
+  const employee = findUser(allUsers, 'employee@helpdesk.local', 'EMPLOYEE')
+  const agent = findUser(allUsers, 'agent@helpdesk.local', 'AGENT')
+  const admin = findUser(allUsers, 'admin@helpdesk.local', 'ADMIN')
 
   const assigneeFor = (value: SeedTicket['assignedTo']) =>
-    value === 'agent' ? agent.id : value === 'admin' ? admin.id : null
+    value === 'AGENT' ? agent.id : value === 'ADMIN' ? admin.id : null
 
   const tickets: StoredTicket[] = SEED_TICKETS.map((ticket, index) => {
     const createdAt = isoHoursAgo(ticket.createdHoursAgo)
     const updatedAt =
-      ticket.statusId === 'status-open' && !ticket.assignedTo
+      ticket.statusId === STATUS_IDS.OPEN && !ticket.assignedTo
         ? createdAt
         : isoHoursAgo(Math.max(0.5, ticket.createdHoursAgo * 0.5))
 
     return {
-      id: `TCK-${1001 + index}`,
+      id: 1001 + index,
       title: ticket.title,
       description: ticket.description,
       categoryId: ticket.categoryId,
       priority: ticket.priority,
       statusId: ticket.statusId,
-      createdBy: employee.id,
-      assignedTo: assigneeFor(ticket.assignedTo),
+      createdById: employee.id,
+      assignedToId: assigneeFor(ticket.assignedTo),
       createdAt,
       updatedAt,
     }
@@ -421,10 +443,10 @@ function buildSeed(): MockData {
 
   const comments: StoredComment[] = SEED_COMMENTS.map((comment, index) => {
     const ticket = tickets[comment.index]
-    const author = comment.author === 'employee' ? employee : agent
+    const author = comment.author === 'EMPLOYEE' ? employee : agent
 
     return {
-      id: `comment-${index + 1}`,
+      id: index + 1,
       ticketId: ticket.id,
       authorId: author.id,
       message: comment.message,
@@ -438,7 +460,7 @@ function buildSeed(): MockData {
   let historyId = 1
 
   for (const ticket of tickets) {
-    if (ticket.statusId === 'status-open') continue
+    if (ticket.statusId === STATUS_IDS.OPEN) continue
 
     const start = new Date(ticket.createdAt).getTime()
     const end = new Date(ticket.updatedAt).getTime()
@@ -446,32 +468,32 @@ function buildSeed(): MockData {
       new Date(start + (end - start) * offset).toISOString()
 
     history.push({
-      id: `history-${historyId++}`,
+      id: historyId++,
       ticketId: ticket.id,
-      fromStatusId: 'status-open',
-      toStatusId: 'status-in-progress',
+      fromStatusId: STATUS_IDS.OPEN,
+      toStatusId: STATUS_IDS.IN_PROGRESS,
       changedBy: agent.id,
       changedAt: step(0.25),
     })
 
-    if (ticket.statusId === 'status-in-progress') continue
+    if (ticket.statusId === STATUS_IDS.IN_PROGRESS) continue
 
     history.push({
-      id: `history-${historyId++}`,
+      id: historyId++,
       ticketId: ticket.id,
-      fromStatusId: 'status-in-progress',
-      toStatusId: 'status-resolved',
+      fromStatusId: STATUS_IDS.IN_PROGRESS,
+      toStatusId: STATUS_IDS.RESOLVED,
       changedBy: agent.id,
       changedAt: step(0.6),
     })
 
-    if (ticket.statusId === 'status-resolved') continue
+    if (ticket.statusId === STATUS_IDS.RESOLVED) continue
 
     history.push({
-      id: `history-${historyId++}`,
+      id: historyId++,
       ticketId: ticket.id,
-      fromStatusId: 'status-resolved',
-      toStatusId: 'status-closed',
+      fromStatusId: STATUS_IDS.RESOLVED,
+      toStatusId: STATUS_IDS.CLOSED,
       changedBy: admin.id,
       changedAt: step(0.9),
     })
@@ -490,6 +512,9 @@ function buildSeed(): MockData {
 function ensureSeeded(): void {
   if (localStorage.getItem(VERSION_KEY) === DATA_VERSION) return
 
+  // The stored shape changed with the backend-aligned types, so start from a
+  // fresh mock user store as well as fresh ticket data.
+  resetUsers()
   const data = buildSeed()
   writeJson(STATUSES_KEY, data.statuses)
   writeJson(CATEGORIES_KEY, data.categories)
@@ -509,7 +534,7 @@ export function loadData(): MockData {
   return {
     statuses: readJson<Status[]>(STATUSES_KEY) ?? SEED_STATUSES,
     categories: readJson<Category[]>(CATEGORIES_KEY) ?? SEED_CATEGORIES,
-    users: readUsers() as User[],
+    users: readUsers(),
     tickets: readJson<StoredTicket[]>(TICKETS_KEY) ?? [],
     comments: readJson<StoredComment[]>(COMMENTS_KEY) ?? [],
     history: readJson<StoredHistory[]>(HISTORY_KEY) ?? [],
@@ -579,7 +604,9 @@ export function requireRole(user: User, roles: Role[]): void {
 /* -------------------------------------------------------------------------- */
 
 export function isOverdue(ticket: StoredTicket): boolean {
-  if (ticket.assignedTo || ticket.statusId !== OPEN_STATUS_ID) return false
+  if (ticket.assignedToId !== null || ticket.statusId !== OPEN_STATUS_ID) {
+    return false
+  }
 
   const age = Date.now() - new Date(ticket.createdAt).getTime()
   return age > readSettings().overdueHours * HOUR
@@ -590,10 +617,11 @@ export function enrichTicket(ticket: StoredTicket, data: MockData): Ticket {
   const category = data.categories.find(
     (item) => item.id === ticket.categoryId,
   )
-  const creator = data.users.find((user) => user.id === ticket.createdBy)
-  const assignee = ticket.assignedTo
-    ? data.users.find((user) => user.id === ticket.assignedTo)
-    : null
+  const creator = data.users.find((user) => user.id === ticket.createdById)
+  const assignee =
+    ticket.assignedToId !== null
+      ? data.users.find((user) => user.id === ticket.assignedToId)
+      : null
 
   return {
     id: ticket.id,
@@ -604,13 +632,12 @@ export function enrichTicket(ticket: StoredTicket, data: MockData): Ticket {
     priority: ticket.priority,
     statusId: ticket.statusId,
     statusName: status?.name ?? 'Unknown',
-    createdBy: ticket.createdBy,
+    createdById: ticket.createdById,
     createdByName: creator?.name ?? 'Unknown user',
-    assignedTo: ticket.assignedTo,
+    assignedToId: ticket.assignedToId,
     assignedToName: assignee?.name ?? null,
     createdAt: ticket.createdAt,
     updatedAt: ticket.updatedAt,
-    overdue: isOverdue(ticket),
   }
 }
 
@@ -622,17 +649,19 @@ export function listTickets(
   const search = filters.search?.trim().toLowerCase()
 
   return data.tickets
-    .filter((ticket) => user.role !== 'employee' || ticket.createdBy === user.id)
+    .filter(
+      (ticket) => user.role !== 'EMPLOYEE' || ticket.createdById === user.id,
+    )
     .filter((ticket) => !filters.statusId || ticket.statusId === filters.statusId)
     .filter((ticket) => !filters.priority || ticket.priority === filters.priority)
     .filter(
-      (ticket) => !filters.categoryId || ticket.categoryId === filters.categoryId,
+      (ticket) =>
+        !filters.categoryId || ticket.categoryId === filters.categoryId,
     )
-    .filter((ticket) => {
-      if (!filters.assignee) return true
-      if (filters.assignee === 'unassigned') return ticket.assignedTo === null
-      return ticket.assignedTo === filters.assignee
-    })
+    .filter(
+      (ticket) =>
+        !filters.assigneeId || ticket.assignedToId === filters.assigneeId,
+    )
     .filter((ticket) => !search || ticket.title.toLowerCase().includes(search))
     .map((ticket) => enrichTicket(ticket, data))
     .sort(
@@ -642,10 +671,22 @@ export function listTickets(
     )
 }
 
+function statusName(data: MockData, statusId: number | null): string | null {
+  if (statusId === null) return null
+  return data.statuses.find((status) => status.id === statusId)?.name ?? null
+}
+
+function authorName(data: MockData, authorId: number): string {
+  return (
+    data.users.find((candidate) => candidate.id === authorId)?.name ??
+    'Unknown user'
+  )
+}
+
 export function getTicketDetail(
-  ticketId: string,
+  ticketId: number,
   user: User,
-): { ticket: Ticket; comments: Comment[]; history: StatusChange[] } {
+): { ticket: Ticket; comments: TicketComment[]; history: TicketHistory[] } {
   const data = loadData()
   const stored = data.tickets.find((ticket) => ticket.id === ticketId)
 
@@ -653,21 +694,20 @@ export function getTicketDetail(
     throw new ApiError('That ticket could not be found.', 404)
   }
 
-  if (user.role === 'employee' && stored.createdBy !== user.id) {
+  if (user.role === 'EMPLOYEE' && stored.createdById !== user.id) {
     throw new ApiError('That ticket could not be found.', 404)
   }
 
   const ticket = enrichTicket(stored, data)
 
-  const comments = data.comments
+  const comments: TicketComment[] = data.comments
     .filter((comment) => comment.ticketId === ticketId)
     .map((comment) => ({
       id: comment.id,
-      ticketId: comment.ticketId,
-      authorId: comment.authorId,
-      authorName:
+      authorName: authorName(data, comment.authorId),
+      authorRole:
         data.users.find((candidate) => candidate.id === comment.authorId)
-          ?.name ?? 'Unknown user',
+          ?.role ?? 'EMPLOYEE',
       message: comment.message,
       createdAt: comment.createdAt,
     }))
@@ -677,31 +717,29 @@ export function getTicketDetail(
         new Date(right.createdAt).getTime(),
     )
 
-  const statusName = (statusId: string | null) =>
-    data.statuses.find((status) => status.id === statusId)?.name ?? null
-
-  const history = data.history
+  const history: TicketHistory[] = data.history
     .filter((entry) => entry.ticketId === ticketId)
     .map((entry) => ({
       id: entry.id,
-      ticketId: entry.ticketId,
-      fromStatusId: entry.fromStatusId,
-      fromStatusName: statusName(entry.fromStatusId),
-      toStatusId: entry.toStatusId,
-      toStatusName: statusName(entry.toStatusId) ?? 'Unknown',
-      changedBy: entry.changedBy,
-      changedByName:
-        data.users.find((candidate) => candidate.id === entry.changedBy)?.name ??
-        'System',
+      fromStatus: statusName(data, entry.fromStatusId),
+      toStatus: statusName(data, entry.toStatusId) ?? 'Unknown',
+      changedBy: authorName(data, entry.changedBy),
       changedAt: entry.changedAt,
     }))
     .sort(
       (left, right) =>
-        new Date(left.changedAt).getTime() -
-        new Date(right.changedAt).getTime(),
+        new Date(left.changedAt).getTime() - new Date(right.changedAt).getTime(),
     )
 
   return { ticket, comments, history }
+}
+
+export function getTicketDetailResponse(
+  ticketId: number,
+  user: User,
+): TicketDetail {
+  const { ticket, comments, history } = getTicketDetail(ticketId, user)
+  return { ...ticket, comments, history }
 }
 
 export function getStatuses(): Status[] {
@@ -716,17 +754,16 @@ export function getCategories(): Category[] {
 /*                                 Mutations                                  */
 /* -------------------------------------------------------------------------- */
 
-export function nextTicketId(tickets: StoredTicket[]): string {
-  const highest = tickets.reduce((max, ticket) => {
-    const value = Number(ticket.id.replace(/^TCK-/, ''))
-    return Number.isFinite(value) ? Math.max(max, value) : max
-  }, 1000)
+function nextId(items: Array<{ id: number }>, floor = 0): number {
+  return items.reduce((max, item) => Math.max(max, item.id), floor) + 1
+}
 
-  return `TCK-${highest + 1}`
+export function nextTicketId(tickets: StoredTicket[]): number {
+  return nextId(tickets, 1000)
 }
 
 export function createTicketRecord(
-  input: { title: string; description: string; categoryId: string },
+  input: { title: string; description: string; categoryId: number },
   user: User,
 ): Ticket {
   const data = loadData()
@@ -748,8 +785,8 @@ export function createTicketRecord(
     categoryId: category.id,
     priority: null,
     statusId: OPEN_STATUS_ID,
-    createdBy: user.id,
-    assignedTo: null,
+    createdById: user.id,
+    assignedToId: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -765,8 +802,8 @@ export function createTicketRecord(
 }
 
 export function changeStatusRecord(
-  ticketId: string,
-  statusId: string,
+  ticketId: number,
+  statusId: number,
   user: User,
 ): Ticket {
   const data = loadData()
@@ -789,14 +826,18 @@ export function changeStatusRecord(
   }
 
   const now = new Date().toISOString()
-  const updated: StoredTicket = { ...stored, statusId, updatedAt: now }
+  const updated: StoredTicket = {
+    ...stored,
+    statusId,
+    updatedAt: now,
+  }
   const tickets = data.tickets.map((ticket) =>
     ticket.id === ticketId ? updated : ticket,
   )
   const history: StoredHistory[] = [
     ...data.history,
     {
-      id: `history-${crypto.randomUUID()}`,
+      id: nextId(data.history),
       ticketId,
       fromStatusId: stored.statusId,
       toStatusId: statusId,
@@ -812,28 +853,25 @@ export function changeStatusRecord(
 }
 
 export function assignTicketRecord(
-  ticketId: string,
-  assigneeId: string | null,
+  ticketId: number,
+  assigneeId: number,
 ): Ticket {
   const data = loadData()
   const stored = data.tickets.find((ticket) => ticket.id === ticketId)
 
   if (!stored) throw new ApiError('That ticket could not be found.', 404)
 
-  if (assigneeId) {
-    const assignee = data.users.find(
-      (candidate) =>
-        candidate.id === assigneeId && candidate.active !== false,
-    )
+  const assignee = data.users.find(
+    (candidate) => candidate.id === assigneeId && candidate.active !== false,
+  )
 
-    if (!assignee || assignee.role === 'employee') {
-      throw new ApiError('Pick an active agent or admin.', 400)
-    }
+  if (!assignee || assignee.role === 'EMPLOYEE') {
+    throw new ApiError('Pick an active agent or admin.', 400)
   }
 
   const updated: StoredTicket = {
     ...stored,
-    assignedTo: assigneeId,
+    assignedToId: assigneeId,
     updatedAt: new Date().toISOString(),
   }
   const tickets = data.tickets.map((ticket) =>
@@ -846,8 +884,8 @@ export function assignTicketRecord(
 }
 
 export function changePriorityRecord(
-  ticketId: string,
-  priority: Priority | null,
+  ticketId: number,
+  priority: Priority,
 ): Ticket {
   const data = loadData()
   const stored = data.tickets.find((ticket) => ticket.id === ticketId)
@@ -869,10 +907,10 @@ export function changePriorityRecord(
 }
 
 export function addCommentRecord(
-  ticketId: string,
+  ticketId: number,
   message: string,
   user: User,
-): Comment {
+): TicketDetail {
   const data = loadData()
   const stored = data.tickets.find((ticket) => ticket.id === ticketId)
 
@@ -888,7 +926,7 @@ export function addCommentRecord(
 
   const now = new Date().toISOString()
   const comment: StoredComment = {
-    id: `comment-${crypto.randomUUID()}`,
+    id: nextId(data.comments),
     ticketId,
     authorId: user.id,
     message: trimmed,
@@ -902,27 +940,12 @@ export function addCommentRecord(
   saveComments([...data.comments, comment])
   saveTickets(tickets)
 
-  return {
-    id: comment.id,
-    ticketId,
-    authorId: user.id,
-    authorName: user.name,
-    message: trimmed,
-    createdAt: now,
-  }
+  return getTicketDetailResponse(ticketId, user)
 }
 
 /* -------------------------------------------------------------------------- */
 /*                              Admin mutations                               */
 /* -------------------------------------------------------------------------- */
-
-function slug(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-}
 
 export function createStatusRecord(name: string): Status {
   const statuses = loadData().statuses
@@ -934,18 +957,22 @@ export function createStatusRecord(name: string): Status {
     })
   }
 
-  if (statuses.some((item) => item.name.toLowerCase() === trimmed.toLowerCase())) {
+  if (
+    statuses.some(
+      (item) => item.name.toLowerCase() === trimmed.toLowerCase(),
+    )
+  ) {
     throw new ApiError('That status already exists.', 409, {
       name: 'That status already exists.',
     })
   }
 
-  const status: Status = { id: `status-${slug(trimmed)}`, name: trimmed, active: true }
+  const status: Status = { id: nextId(statuses), name: trimmed, active: true }
   saveStatuses([...statuses, status])
   return status
 }
 
-export function setStatusActiveRecord(id: string, active: boolean): Status {
+export function setStatusActiveRecord(id: number, active: boolean): Status {
   const statuses = loadData().statuses
   const status = statuses.find((item) => item.id === id)
 
@@ -967,7 +994,9 @@ export function createCategoryRecord(name: string): Category {
   }
 
   if (
-    categories.some((item) => item.name.toLowerCase() === trimmed.toLowerCase())
+    categories.some(
+      (item) => item.name.toLowerCase() === trimmed.toLowerCase(),
+    )
   ) {
     throw new ApiError('That category already exists.', 409, {
       name: 'That category already exists.',
@@ -975,7 +1004,7 @@ export function createCategoryRecord(name: string): Category {
   }
 
   const category: Category = {
-    id: `category-${slug(trimmed)}`,
+    id: nextId(categories),
     name: trimmed,
     active: true,
   }
@@ -983,7 +1012,10 @@ export function createCategoryRecord(name: string): Category {
   return category
 }
 
-export function setCategoryActiveRecord(id: string, active: boolean): Category {
+export function setCategoryActiveRecord(
+  id: number,
+  active: boolean,
+): Category {
   const categories = loadData().categories
   const category = categories.find((item) => item.id === id)
 

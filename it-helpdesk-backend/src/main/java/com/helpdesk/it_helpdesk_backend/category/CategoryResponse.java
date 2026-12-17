@@ -1,10 +1,10 @@
 package com.helpdesk.it_helpdesk_backend.category;
 
-public record CategoryResponse(String id, String name, boolean active) {
+public record CategoryResponse(Long id, String name, boolean active) {
 
     public static CategoryResponse from(Category category) {
         return new CategoryResponse(
-                String.valueOf(category.getId()),
+                category.getId(),
                 category.getName(),
                 category.isActive()
         );

@@ -6,15 +6,17 @@ import {
   UserX,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { dashboardApi } from '../api/dashboard'
+import { adminApi } from '../api/admin'
+import { ticketsApi } from '../api/tickets'
 import type { CategoryCount, PriorityCount } from '../api/types'
 import { AppShell } from '../components/layout/AppShell'
-import { AgentWorkload } from '../components/dashboard/AgentWorkload'
+import { AgentWorkload } from '../components/dashboard/agentWorkload'
 import { StatCard } from '../components/dashboard/StatCard'
 import { TicketsChart } from '../components/dashboard/TicketsChart'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FeedbackAlert } from '../components/ui/FeedbackAlert'
+import { buildAdminDashboard } from '../lib/dashboard-stats'
 import { PRIORITY_LABELS } from '../lib/ticket-meta'
 import { useAsyncData } from '../lib/use-async-data'
 import { cn } from '@/lib/utils'
@@ -60,8 +62,8 @@ function CategoryBreakdown({ data }: { data: CategoryCount[] }) {
 
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
-        <CardTitle className="text-sm font-semibold text-slate-900">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+        <CardTitle className="text-lg font-semibold text-slate-900 h-full">
           Tickets by category
         </CardTitle>
       </CardHeader>
@@ -90,8 +92,8 @@ function PriorityBreakdown({ data }: { data: PriorityCount[] }) {
 
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="border-b border-slate-200 px-5 py-4">
-        <CardTitle className="text-sm font-semibold text-slate-900">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-[#f4f4f4] px-5 py-5 flex items-center">
+        <CardTitle className="text-lg font-semibold text-slate-900 h-full">
           Tickets by priority
         </CardTitle>
       </CardHeader>
@@ -120,7 +122,13 @@ function PriorityBreakdown({ data }: { data: PriorityCount[] }) {
 }
 
 export function AdminInsightsPage() {
-  const dashboard = useAsyncData(() => dashboardApi.admin(), 'admin-insights')
+  const dashboard = useAsyncData(
+    () =>
+      Promise.all([ticketsApi.list(), adminApi.users()]).then(
+        ([tickets, users]) => buildAdminDashboard(tickets, users),
+      ),
+    'admin-insights',
+  )
   const data = dashboard.data
   const loading = dashboard.loading && !data
 
