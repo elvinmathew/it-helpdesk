@@ -61,7 +61,7 @@ export function TicketDetailPage() {
   const catalog = useAsyncData(() => catalogApi.statuses(), 'detail-statuses')
 
   const canManage = user?.role === 'AGENT' || user?.role === 'ADMIN'
-  const backTo = user?.role === 'EMPLOYEE' ? '/employee' : '/agent'
+  const backTo = user?.role === 'EMPLOYEE' ? '/employee' : '/alltickets'
   const backLabel =
     user?.role === 'EMPLOYEE' ? 'Back to my tickets' : 'Back to queue'
 

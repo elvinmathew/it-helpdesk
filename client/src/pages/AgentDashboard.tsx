@@ -173,11 +173,11 @@ export function AgentDashboard() {
                 ? `${candidate.name} (you)`
                 : candidate.name,
           }))
-      : user
+      : user?.role === 'AGENT'
         ? [{ value: user.id, label: 'Assigned to me' }]
         : []
 
-  return (
+        return (
     <AppShell>
       <div>
         <p className="text-sm font-medium text-brand-700">
@@ -286,6 +286,7 @@ export function AgentDashboard() {
           <>
             <TabsContent value="kanban" className="mt-4">
               <KanbanBoard
+                assignableAgents={assigneeOptions}
                 tickets={visibleTickets}
                 statuses={statuses}
                 onMove={handleMove}

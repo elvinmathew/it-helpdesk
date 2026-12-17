@@ -24,10 +24,10 @@ interface NavItem {
 
 const NAV: Record<Role, NavItem[]> = {
   EMPLOYEE: [{ to: '/employee', label: 'My tickets', icon: Ticket }],
-  AGENT: [{ to: '/agent', label: 'Queue', icon: LayoutDashboard }],
+  AGENT: [{ to: '/alltickets', label: 'Queue', icon: LayoutDashboard }],
   ADMIN: [
     { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/agent', label: 'Queue', icon: ListChecks },
+    { to: '/alltickets', label: 'Queue', icon: ListChecks },
     { to: '/admin/settings', label: 'Settings', icon: Settings },
   ],
 }

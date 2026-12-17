@@ -8,7 +8,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLE_HOME: Record<Role, string> = {
   EMPLOYEE: '/employee',
-  AGENT: '/agent',
+  AGENT: '/alltickets',
   ADMIN: '/admin',
 }
 

@@ -50,7 +50,7 @@ export default function App() {
             </Route>
 
             <Route element={<RequireAuth roles={['AGENT', 'ADMIN']} />}>
-              <Route path="/agent" element={<AgentDashboard />} />
+              <Route path="/alltickets" element={<AgentDashboard />} />
             </Route>
 
             <Route element={<RequireAuth roles={['ADMIN']} />}>
