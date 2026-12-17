@@ -26,7 +26,7 @@ export function TicketsChart({ data }: TicketsChartProps) {
 
   return (
     <Card className="gap-0 py-0 shadow-none">
-      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-4">
+      <CardHeader className="rounded-t-xl border-b border-slate-200 bg-slate-200 px-5 py-4">
         <CardTitle className="text-sm font-semibold text-slate-900">
           Tickets by status
         </CardTitle>
